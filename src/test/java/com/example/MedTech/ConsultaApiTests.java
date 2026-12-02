@@ -139,11 +139,13 @@ class ConsultaApiTests {
     }
 
     @Test
-    void permitirMesmoHorarioParaOutroProfissional() {
+    void permitirMesmoHorarioParaOutroProfissionalComOutroPaciente() {
         consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario));
         Profissional outro = profissionalRepository.save(new MedicoClinicoGeral("Outro médico",
                 "11122233344", "outro@teste.com", "31977777777", "CRM456"));
-        consultaService.agendar(new ConsultaRequest(paciente.getId(), outro.getId(),
+        Paciente outroPaciente = pacienteRepository.save(new Paciente("Outro paciente", "55566677788",
+                LocalDate.of(2001, 1, 1), "31999999999", "Rua teste", "outro.paciente@teste.com"));
+        consultaService.agendar(new ConsultaRequest(outroPaciente.getId(), outro.getId(),
                 data, horario, "Avaliação", null, TipoConsulta.ROTINA, null, null));
         assertEquals(2, consultaRepository.count());
     }
@@ -272,6 +274,26 @@ class ConsultaApiTests {
         mvc.perform(get("/consultas/paciente/{id}", outro.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void naoPermiteAgendarEmDataPassada() throws Exception {
+        String passado = corpo("ROTINA", "14:00:00")
+                .replace("2027-03-10", LocalDate.now().minusDays(1).toString());
+        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON).content(passado))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void listaConsultasDoProfissional() throws Exception {
+        consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario));
+        mvc.perform(get("/consultas/profissional/{id}", profissional.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/consultas/profissional/{id}", especialista.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/consultas/profissional/999999")).andExpect(status().isNotFound());
     }
 
     @Test
