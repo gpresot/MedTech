@@ -1,18 +1,27 @@
 package com.example.MedTech.controller;
 
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.MedTech.dto.ConsultaRequest;
 import com.example.MedTech.dto.ConsultaResponse;
+import com.example.MedTech.dto.ConsultasRealizadasResponse;
 import com.example.MedTech.dto.ObservacoesRequest;
+import com.example.MedTech.enums.CriterioOrdenacaoConsulta;
+import com.example.MedTech.enums.PrioridadeAtendimento;
 import com.example.MedTech.enums.StatusConsulta;
 import com.example.MedTech.enums.TipoConsulta;
 import com.example.MedTech.dto.EncaminhamentoRequest;
+import com.example.MedTech.model.Consulta;
 import com.example.MedTech.service.ConsultaService;
+import com.example.MedTech.util.FiltrosConsulta;
+import com.example.MedTech.util.OrdenacaoConsulta;
 
 import jakarta.validation.Valid;
 
@@ -26,10 +35,41 @@ public class ConsultaController {
         this.consultaService = consultaService;
     }
 
+    /**
+     * Lista consultas. Todos os parâmetros são opcionais e se combinam: filtros
+     * {@code status}, {@code tipo}, {@code pacienteId}, {@code profissionalId},
+     * {@code prioridade} e período {@code de}/{@code ate} (AAAA-MM-DD, inclusivos);
+     * ordenação {@code ordenarPor} (DATA_HORA, PRIORIDADE, PACIENTE, PROFISSIONAL,
+     * STATUS) com {@code inverter=true} para a ordem contrária. Sem {@code ordenarPor},
+     * emergências saem na ordem da fila (prioridade mais alta, depois a mais antiga).
+     */
     @GetMapping
     public List<ConsultaResponse> listar(@RequestParam(required = false) StatusConsulta status,
-            @RequestParam(required = false) TipoConsulta tipo) {
-        return consultaService.listarFiltrado(status, tipo);
+            @RequestParam(required = false) TipoConsulta tipo,
+            @RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) Long profissionalId,
+            @RequestParam(required = false) PrioridadeAtendimento prioridade,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam(required = false) CriterioOrdenacaoConsulta ordenarPor,
+            @RequestParam(defaultValue = "false") boolean inverter) {
+        Comparator<Consulta> ordem = null;
+        if (ordenarPor != null) {
+            ordem = OrdenacaoConsulta.de(ordenarPor, inverter);
+        } else if (tipo == TipoConsulta.EMERGENCIA) {
+            ordem = OrdenacaoConsulta.FILA_EMERGENCIA;
+        }
+        return consultaService.listar(
+                FiltrosConsulta.montar(status, tipo, pacienteId, profissionalId, de, ate, prioridade),
+                ordem);
+    }
+
+    /** Consultas realizadas (concluídas) no período; {@code de}/{@code ate} opcionais e inclusivos. */
+    @GetMapping("/indicadores/realizadas")
+    public ConsultasRealizadasResponse realizadas(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return consultaService.consultasRealizadas(de, ate);
     }
 
     @GetMapping("/{id}")

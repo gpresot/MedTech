@@ -1,9 +1,11 @@
 package com.example.MedTech.model;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
+import com.example.MedTech.enums.PrioridadeAtendimento;
 import com.example.MedTech.enums.StatusConsulta;
 import com.example.MedTech.enums.TipoConsulta;
 import com.example.MedTech.exception.RegraNegocioException;
@@ -18,6 +20,9 @@ import jakarta.persistence.*;
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "tipo_consulta")
 public abstract class Consulta extends Atendimento {
+
+    /** Tempo reservado na agenda para cada consulta (base da checagem de conflitos). */
+    public static final Duration DURACAO = Duration.ofMinutes(30);
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "paciente_id", nullable = false)
@@ -57,6 +62,33 @@ public abstract class Consulta extends Atendimento {
     }
 
     public abstract TipoConsulta getTipo();
+
+    /** Só a emergência tem prioridade; nas demais modalidades é {@code null}. */
+    public PrioridadeAtendimento getPrioridade() {
+        return null;
+    }
+
+    /**
+     * A consulta ainda ocupa a agenda do profissional e do paciente? Cancelada e
+     * falta liberam o horário; as demais situações (inclusive concluída) não.
+     */
+    public boolean ocupaAgenda() {
+        return status != StatusConsulta.CANCELADA && status != StatusConsulta.NAO_COMPARECEU;
+    }
+
+    /**
+     * Os intervalos [início, início + {@link #DURACAO}) se sobrepõem? Compara só
+     * dentro do mesmo dia; consultas coladas (uma termina quando a outra começa)
+     * não conflitam.
+     */
+    public boolean conflitaCom(LocalDate outraData, LocalTime outroHorario) {
+        if (data == null || horario == null || outraData == null || outroHorario == null
+                || !data.equals(outraData)) {
+            return false;
+        }
+        long diferenca = Math.abs(Duration.between(horario, outroHorario).toMinutes());
+        return diferenca < DURACAO.toMinutes();
+    }
 
     @Override
     public LocalDateTime getDataHoraPrevista() {

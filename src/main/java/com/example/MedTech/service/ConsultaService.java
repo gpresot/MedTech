@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
@@ -11,9 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.MedTech.dto.ConsultaRequest;
 import com.example.MedTech.dto.ConsultaResponse;
+import com.example.MedTech.dto.ConsultasRealizadasResponse;
 import com.example.MedTech.enums.Especialidade;
-import com.example.MedTech.enums.StatusConsulta;
 import com.example.MedTech.enums.TipoConsulta;
+import com.example.MedTech.exception.AtendimentoIndisponivelException;
 import com.example.MedTech.exception.RecursoNaoEncontradoException;
 import com.example.MedTech.exception.RegraNegocioException;
 import com.example.MedTech.model.AtendimentoEmergencia;
@@ -25,6 +27,9 @@ import com.example.MedTech.model.Profissional;
 import com.example.MedTech.repository.ConsultaRepository;
 import com.example.MedTech.repository.PacienteRepository;
 import com.example.MedTech.repository.ProfissionalRepository;
+import com.example.MedTech.util.FiltrosConsulta;
+import com.example.MedTech.util.IndicadoresConsulta;
+import com.example.MedTech.util.OrdenacaoConsulta;
 
 @Service
 @Transactional
@@ -47,27 +52,31 @@ public class ConsultaService {
         return converter(consultaRepository.findAll());
     }
 
-    /** Filtra por situação e/ou modalidade (ex.: emergências ainda aguardando avaliação). */
+    /**
+     * Listagem genérica: qualquer combinação de {@link Predicate} e
+     * {@link Comparator} sobre consultas (ver {@link FiltrosConsulta} e
+     * {@link OrdenacaoConsulta}), por exemplo a fila de emergência
+     * ({@link OrdenacaoConsulta#FILA_EMERGENCIA}). Sem ordem ({@code null}),
+     * mantém a ordem do banco.
+     */
     @Transactional(readOnly = true)
-    public List<ConsultaResponse> listarFiltrado(StatusConsulta status, TipoConsulta tipo) {
-        List<Consulta> consultas = status != null
-                ? consultaRepository.findByStatus(status)
-                : consultaRepository.findAll();
+    public List<ConsultaResponse> listar(Predicate<Consulta> filtro, Comparator<Consulta> ordem) {
         List<Consulta> filtradas = new ArrayList<>();
-        for (Consulta consulta : consultas) {
-            if (tipo == null || consulta.getTipo() == tipo) {
+        for (Consulta consulta : consultaRepository.findAll()) {
+            if (filtro.test(consulta)) {
                 filtradas.add(consulta);
             }
         }
-        if (tipo == TipoConsulta.EMERGENCIA) {
-            // Fila de emergência: prioridade mais alta primeiro, depois a mais antiga.
-            filtradas.sort(Comparator
-                    .comparing((Consulta c) -> ((AtendimentoEmergencia) c).getPrioridade(),
-                            Comparator.reverseOrder())
-                    .thenComparing(Consulta::getData)
-                    .thenComparing(Consulta::getHorario));
+        if (ordem != null) {
+            filtradas.sort(ordem);
         }
         return converter(filtradas);
+    }
+
+    /** Consultas realizadas (concluídas) entre {@code de} e {@code ate}, inclusive; limites podem ser nulos. */
+    @Transactional(readOnly = true)
+    public ConsultasRealizadasResponse consultasRealizadas(LocalDate de, LocalDate ate) {
+        return IndicadoresConsulta.realizadasNoPeriodo(consultaRepository.findAll(), de, ate);
     }
 
     @Transactional(readOnly = true)
@@ -92,10 +101,11 @@ public class ConsultaService {
     }
 
     public ConsultaResponse agendar(ConsultaRequest req) {
-        Paciente paciente = obterPaciente(req.pacienteId());
+        // Sempre nesta ordem (paciente, depois profissional) para as travas não se cruzarem.
+        Paciente paciente = obterPacienteParaAgendar(req.pacienteId());
         Profissional profissional = obterProfissional(req.profissionalId());
         verificarData(req);
-        verificarHorario(req, null);
+        verificarDisponibilidade(req, null);
 
         Consulta consulta;
         if (req.tipo() == TipoConsulta.ROTINA) {
@@ -119,10 +129,10 @@ public class ConsultaService {
             throw new RegraNegocioException("Não é possível alterar o tipo de uma consulta.");
         }
 
-        Paciente paciente = obterPaciente(req.pacienteId());
+        Paciente paciente = obterPacienteParaAgendar(req.pacienteId());
         Profissional profissional = obterProfissional(req.profissionalId());
         verificarData(req);
-        verificarHorario(req, id);
+        verificarDisponibilidade(req, id);
         preencher(consulta, req, paciente, profissional);
         return ConsultaResponse.de(consulta);
     }
@@ -172,6 +182,12 @@ public class ConsultaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado."));
     }
 
+    private Paciente obterPacienteParaAgendar(Long id) {
+        // A trava impede dois agendamentos simultâneos para o mesmo paciente.
+        return consultaRepository.buscarPacienteParaAgendar(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado."));
+    }
+
     private Profissional obterProfissional(Long id) {
         // A trava impede dois agendamentos simultâneos para o mesmo profissional.
         return consultaRepository.buscarProfissionalParaAgendar(id)
@@ -190,10 +206,23 @@ public class ConsultaService {
         }
     }
 
-    private void verificarHorario(ConsultaRequest req, Long consultaId) {
-        if (consultaRepository.contarConflitos(req.profissionalId(), req.data(), req.horario(),
-                StatusConsulta.CANCELADA, consultaId) > 0) {
-            throw new RegraNegocioException("O profissional já possui uma consulta nesse horário.");
+    /**
+     * Nem o profissional nem o paciente podem ter outra consulta que se sobreponha
+     * ao horário pedido. {@code consultaId} é a própria consulta numa remarcação
+     * (não conflita consigo mesma); cancelada e falta não ocupam a agenda.
+     */
+    private void verificarDisponibilidade(ConsultaRequest req, Long consultaId) {
+        Predicate<Consulta> conflita = c -> !c.getId().equals(consultaId)
+                && c.ocupaAgenda()
+                && c.conflitaCom(req.data(), req.horario());
+
+        if (consultaRepository.findByProfissionalIdAndData(req.profissionalId(), req.data())
+                .stream().anyMatch(conflita)) {
+            throw AtendimentoIndisponivelException.profissionalOcupado(req.data(), req.horario());
+        }
+        if (consultaRepository.findByPacienteIdAndData(req.pacienteId(), req.data())
+                .stream().anyMatch(conflita)) {
+            throw AtendimentoIndisponivelException.pacienteOcupado(req.data(), req.horario());
         }
     }
 
