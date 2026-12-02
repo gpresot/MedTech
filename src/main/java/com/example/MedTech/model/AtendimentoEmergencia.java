@@ -37,6 +37,7 @@ public class AtendimentoEmergencia extends Consulta {
         }
     }
 
+    @Override
     public PrioridadeAtendimento getPrioridade() {
         return prioridade;
     }
