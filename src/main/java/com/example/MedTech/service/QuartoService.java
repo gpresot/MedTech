@@ -1,12 +1,15 @@
 package com.example.MedTech.service;
 
 import java.util.List;
+import java.util.Comparator;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.MedTech.dto.QuartoRequest;
 import com.example.MedTech.dto.QuartoResponse;
+import com.example.MedTech.dto.OcupacaoQuartosResponse;
 import com.example.MedTech.enums.StatusQuarto;
 import com.example.MedTech.enums.TipoQuarto;
 import com.example.MedTech.exception.RecursoNaoEncontradoException;
@@ -14,6 +17,7 @@ import com.example.MedTech.exception.RegraNegocioException;
 import com.example.MedTech.model.Quarto;
 import com.example.MedTech.repository.InternacaoRepository;
 import com.example.MedTech.repository.QuartoRepository;
+import com.example.MedTech.util.FiltrosQuarto;
 
 @Service
 @Transactional
@@ -30,12 +34,34 @@ public class QuartoService {
 
     @Transactional(readOnly = true)
     public List<QuartoResponse> listar() {
-        return quartoRepository.findAll().stream().map(QuartoResponse::de).toList();
+        return listar(null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuartoResponse> listar(StatusQuarto status, TipoQuarto tipo, Integer andar) {
+        return filtrar(FiltrosQuarto.montar(status, tipo, andar));
     }
 
     @Transactional(readOnly = true)
     public List<QuartoResponse> listarDisponiveis() {
-        return quartoRepository.findDisponiveis().stream().map(QuartoResponse::de).toList();
+        return filtrar(FiltrosQuarto.disponiveis());
+    }
+
+    @Transactional(readOnly = true)
+    public OcupacaoQuartosResponse consultarOcupacao() {
+        List<Quarto> quartos = quartoRepository.findAll();
+        long disponiveis = quartos.stream().filter(FiltrosQuarto.disponiveis()).count();
+        long ocupados = quartos.stream().filter(FiltrosQuarto.porStatus(StatusQuarto.OCUPADO)).count();
+        long manutencao = quartos.stream().filter(FiltrosQuarto.porStatus(StatusQuarto.MANUTENCAO)).count();
+        return new OcupacaoQuartosResponse(quartos.size(), disponiveis, ocupados, manutencao);
+    }
+
+    private List<QuartoResponse> filtrar(Predicate<Quarto> criterio) {
+        return quartoRepository.findAll().stream()
+                .filter(criterio)
+                .sorted(Comparator.comparingInt(Quarto::getAndar).thenComparingInt(Quarto::getNumero))
+                .map(QuartoResponse::de)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -53,7 +79,7 @@ public class QuartoService {
     }
 
     public QuartoResponse atualizar(Long id, QuartoRequest req) {
-        Quarto quarto = obter(id);
+        Quarto quarto = obterParaAtualizar(id);
 
         if (quartoRepository.existsByNumeroAndIdNot(req.numero(), id)) {
             throw new RegraNegocioException("Já existe outro quarto com o número " + req.numero() + ".");
@@ -64,9 +90,8 @@ public class QuartoService {
         return QuartoResponse.de(quarto);
     }
 
-    /** Só permite alternar manutenção/disponível; OCUPADO é automático. */
     public QuartoResponse alterarStatus(Long id, StatusQuarto novoStatus) {
-        Quarto quarto = obter(id);
+        Quarto quarto = obterParaAtualizar(id);
 
         switch (novoStatus) {
             case MANUTENCAO -> quarto.colocarEmManutencao();
@@ -79,7 +104,7 @@ public class QuartoService {
     }
 
     public void excluir(Long id) {
-        Quarto quarto = obter(id);
+        Quarto quarto = obterParaAtualizar(id);
 
         if (quarto.getOcupacaoAtual() > 0) {
             throw new RegraNegocioException("O quarto possui pacientes internados.");
@@ -94,6 +119,12 @@ public class QuartoService {
 
     private Quarto obter(Long id) {
         return quartoRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Quarto " + id + " não encontrado."));
+    }
+
+    private Quarto obterParaAtualizar(Long id) {
+        return quartoRepository.findByIdParaAtualizar(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Quarto " + id + " não encontrado."));
     }
