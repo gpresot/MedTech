@@ -22,14 +22,31 @@ public class SalaCirurgicaController {
         this.salaService = salaService;
     }
 
+    /** Por padrão lista só as ativas; {@code ?todas=true} inclui as inativas. */
     @GetMapping
-    public List<SalaCirurgicaResponse> listar() {
-        return salaService.listarAtivas();
+    public List<SalaCirurgicaResponse> listar(@RequestParam(defaultValue = "false") boolean todas) {
+        return todas ? salaService.listarTodas() : salaService.listarAtivas();
     }
 
     @PostMapping
     public ResponseEntity<SalaCirurgicaResponse> cadastrar(
             @Valid @RequestBody SalaCirurgicaRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(salaService.cadastrar(request));
+    }
+
+    @PutMapping("/{id}")
+    public SalaCirurgicaResponse atualizar(@PathVariable Long id,
+            @Valid @RequestBody SalaCirurgicaRequest request) {
+        return salaService.atualizar(id, request);
+    }
+
+    @PostMapping("/{id}/desativar")
+    public SalaCirurgicaResponse desativar(@PathVariable Long id) {
+        return salaService.desativar(id);
+    }
+
+    @PostMapping("/{id}/ativar")
+    public SalaCirurgicaResponse ativar(@PathVariable Long id) {
+        return salaService.ativar(id);
     }
 }

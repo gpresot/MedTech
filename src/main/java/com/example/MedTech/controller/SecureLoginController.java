@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -70,9 +71,17 @@ public class SecureLoginController {
         return "login";
     }
 
+    /** A página de boas-vindas é só para visitantes: quem já entrou vai para o próprio perfil. */
     @GetMapping("/home")
-    public String home() {
-        return "home";
+    public String home(Authentication authentication) {
+        boolean logado = authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
+        if (!logado) {
+            return "home";
+        }
+        boolean paciente = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_PACIENTE"));
+        return "redirect:" + (paciente ? "/perfil/paciente" : "/perfil/doutor");
     }
 
     @GetMapping("/register")

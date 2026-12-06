@@ -24,6 +24,8 @@ public interface ProcedimentoCirurgicoRepository
     @Query("SELECT p FROM ProcedimentoCirurgico p WHERE p.id = :id")
     Optional<ProcedimentoCirurgico> buscarParaAtualizar(@Param("id") Long id);
 
+    boolean existsBySalaCirurgicaIdAndStatusIn(Long salaId, Collection<StatusProcedimento> status);
+
     List<ProcedimentoCirurgico> findByInternacaoIdOrderByDataHoraDesc(Long internacaoId);
 
     List<ProcedimentoCirurgico> findByInternacaoPacienteIdOrderByDataHoraDesc(Long pacienteId);

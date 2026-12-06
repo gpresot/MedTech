@@ -33,6 +33,27 @@ public class SalaCirurgica {
         this.nome = nome.trim();
     }
 
+    public void renomear(String novoNome) {
+        if (novoNome == null || novoNome.isBlank()) {
+            throw new RegraNegocioException("Informe o nome da sala cirúrgica.");
+        }
+        this.nome = novoNome.trim();
+    }
+
+    public void desativar() {
+        if (!ativa) {
+            throw new RegraNegocioException("A sala cirúrgica já está inativa.");
+        }
+        this.ativa = false;
+    }
+
+    public void ativar() {
+        if (ativa) {
+            throw new RegraNegocioException("A sala cirúrgica já está ativa.");
+        }
+        this.ativa = true;
+    }
+
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public boolean isAtiva() { return ativa; }

@@ -137,12 +137,42 @@
             );
         }
 
+        function acoesSala(sala) {
+            const mensagem = document.getElementById("mensagemSala");
+            const executar = async (acao, texto) => {
+                try {
+                    await acao();
+                    await carregarOpcoes();
+                    mostrarMensagem(mensagem, texto, "sucesso");
+                } catch (erro) {
+                    mostrarMensagem(mensagem, erro.message, "erro");
+                }
+            };
+            const renomear = el("button", {
+                type: "button", class: "botao botao-secundario",
+                onclick: () => {
+                    const nome = window.prompt("Novo nome da sala:", sala.nome);
+                    if (nome && nome.trim() && nome.trim() !== sala.nome) {
+                        executar(() => api(`/salas-cirurgicas/${sala.id}`,
+                            { method: "PUT", body: { nome: nome.trim() } }), "Sala atualizada com sucesso!");
+                    }
+                }
+            }, "Renomear");
+            const alternar = el("button", {
+                type: "button", class: sala.ativa ? "botao botao-perigo" : "botao",
+                onclick: () => executar(
+                    () => api(`/salas-cirurgicas/${sala.id}/${sala.ativa ? "desativar" : "ativar"}`, { method: "POST" }),
+                    sala.ativa ? "Sala desativada." : "Sala reativada.")
+            }, sala.ativa ? "Desativar" : "Reativar");
+            return el("span", {}, renomear, " ", alternar);
+        }
+
         async function carregarOpcoes() {
             try {
                 const [internacoes, cirurgioes, salas] = await Promise.all([
                     api("/internacoes/ativas"),
                     api("/procedimentos/cirurgioes"),
-                    api("/salas-cirurgicas")
+                    api("/salas-cirurgicas?todas=true")
                 ]);
 
                 preencherSelect("internacaoId",
@@ -154,9 +184,10 @@
                     "Selecione o cirurgião", "Nenhum cirurgião cadastrado");
 
                 desenharLista(document.getElementById("listaSalas"), "Nenhuma sala cadastrada.",
-                    ["Sala cirúrgica"], salas.map(s => [s.nome]));
+                    ["Sala cirúrgica", "Situação", "Ações"],
+                    salas.map(s => [s.nome, s.ativa ? "Ativa" : "Inativa", acoesSala(s)]));
                 preencherSelect("salaCirurgicaId",
-                    salas.map(s => ({ valor: s.id, texto: s.nome })),
+                    salas.filter(s => s.ativa).map(s => ({ valor: s.id, texto: s.nome })),
                     "Selecione a sala", "Nenhuma sala cirúrgica cadastrada");
 
             } catch (erro) {

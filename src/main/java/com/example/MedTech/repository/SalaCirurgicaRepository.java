@@ -21,5 +21,9 @@ public interface SalaCirurgicaRepository extends JpaRepository<SalaCirurgica, Lo
 
     boolean existsByNomeIgnoreCase(String nome);
 
+    boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
+
+    List<SalaCirurgica> findAllByOrderByNomeAsc();
+
     List<SalaCirurgica> findByAtivaTrueOrderByNomeAsc();
 }

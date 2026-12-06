@@ -37,6 +37,26 @@ public class GlobalExceptionHandler {
                 .body(exception.getMessage());
     }
 
+    @ExceptionHandler(AtendimentoIndisponivelException.class)
+    public ResponseEntity<String> tratarAtendimentoIndisponivel(
+            AtendimentoIndisponivelException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
+    @ExceptionHandler(ProfissionalIncompativelException.class)
+    public ResponseEntity<String> tratarProfissionalIncompativel(
+            ProfissionalIncompativelException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
+    @ExceptionHandler(QuartoSemVagasException.class)
+    public ResponseEntity<String> tratarQuartoSemVagas(QuartoSemVagasException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
     @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<String> tratarRegraNegocio(
             RegraNegocioException exception) {

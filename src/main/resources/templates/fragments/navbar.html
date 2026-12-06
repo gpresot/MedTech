@@ -7,13 +7,14 @@
 
         <div class="navbar-container">
 
-            <a th:href="@{/home}" class="navbar-logo">
+            <a th:href="@{${logado == true ? perfilUrl : '/home'}}" class="navbar-logo">
                 <img th:src="@{/images/logo.png}" alt="MedTech">
             </a>
 
             <nav class="navbar-links">
 
-                <a th:href="@{/home}" th:classappend="${paginaAtual == 'home'} ? ' ativo' : ''">
+                <a th:unless="${logado == true}" th:href="@{/home}"
+                    th:classappend="${paginaAtual == 'home'} ? ' ativo' : ''">
                     Início
                 </a>
 
