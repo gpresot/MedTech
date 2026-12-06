@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import com.example.MedTech.dto.QuartoRequest;
 import com.example.MedTech.dto.QuartoResponse;
 import com.example.MedTech.dto.QuartoStatusRequest;
+import com.example.MedTech.dto.OcupacaoQuartosResponse;
+import com.example.MedTech.enums.StatusQuarto;
+import com.example.MedTech.enums.TipoQuarto;
 import com.example.MedTech.service.QuartoService;
 
 import jakarta.validation.Valid;
@@ -24,8 +27,15 @@ public class QuartoController {
     }
 
     @GetMapping
-    public List<QuartoResponse> listar() {
-        return quartoService.listar();
+    public List<QuartoResponse> listar(@RequestParam(required = false) StatusQuarto status,
+            @RequestParam(required = false) TipoQuarto tipo,
+            @RequestParam(required = false) Integer andar) {
+        return quartoService.listar(status, tipo, andar);
+    }
+
+    @GetMapping("/ocupacao")
+    public OcupacaoQuartosResponse consultarOcupacao() {
+        return quartoService.consultarOcupacao();
     }
 
     @GetMapping("/disponiveis")
