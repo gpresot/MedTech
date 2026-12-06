@@ -1,6 +1,5 @@
 package com.example.MedTech.repository;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,12 +19,6 @@ public interface QuartoRepository extends JpaRepository<Quarto, Long> {
 
     boolean existsByNumeroAndIdNot(int numero, Long id);
 
-    @Query("SELECT q FROM Quarto q "
-            + "WHERE q.status <> com.example.MedTech.enums.StatusQuarto.MANUTENCAO "
-            + "AND q.ocupacaoAtual < q.capacidadeMaxima ORDER BY q.andar, q.numero")
-    List<Quarto> findDisponiveis();
-
-    // Trava a linha para evitar duas internações disputando a última vaga.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT q FROM Quarto q WHERE q.id = :id")
     Optional<Quarto> findByIdParaAtualizar(@Param("id") Long id);

@@ -4,11 +4,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/**
- * Páginas de gestão do hospital (acesso restrito a profissionais, ver SecurityConfig).
- * Os dados são carregados no navegador pelas APIs REST de cada módulo.
- * A página de internações fica no SecureLoginController.
- */
 @Controller
 public class GestaoViewController {
 

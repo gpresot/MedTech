@@ -6,11 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Profissionais - MedTech</title>
-
-    <!-- Estilos -->
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
     <link rel="stylesheet" th:href="@{/css/profissionais.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -97,6 +97,7 @@
 
     </main>
 
+    <script th:src="@{/js/api.js}"></script>
     <script>
         document.querySelectorAll(".botao-excluir").forEach(botao => {
             botao.addEventListener("click", async () => {
@@ -112,7 +113,7 @@
 
                 try {
                     const resposta = await fetch(`/profissionais/${id}`, {
-                        method: "DELETE"
+                        method: "DELETE", headers: csrfHeaders()
                     });
 
                     if (resposta.ok) {

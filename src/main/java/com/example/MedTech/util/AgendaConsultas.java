@@ -7,10 +7,6 @@ import java.util.Set;
 import com.example.MedTech.dto.ConsultaResponse;
 import com.example.MedTech.enums.StatusConsulta;
 
-/**
- * Separa as consultas para as páginas de perfil: as em aberto (da mais próxima
- * para a mais distante) e as encerradas (da mais recente para a mais antiga).
- */
 public record AgendaConsultas(
         List<ConsultaResponse> proximas,
         List<ConsultaResponse> anteriores) {

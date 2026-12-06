@@ -3,12 +3,6 @@
 
 <body>
 
-    <!--
-        Tabela de consultas usada nos perfis.
-        consultas: lista de ConsultaResponse
-        quem: 'paciente' (mostra o paciente) ou 'profissional' (mostra o profissional)
-        vazio: texto quando não há consultas
-    -->
     <div th:fragment="tabela(consultas, quem, vazio)">
 
         <p class="perfil-vazio" th:if="${#lists.isEmpty(consultas)}" th:text="${vazio}"></p>

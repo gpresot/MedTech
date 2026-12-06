@@ -20,12 +20,7 @@
 
 <body>
 
-    <!-- CABEÇALHO -->
-
 <div th:replace="~{fragments/navbar :: navbar}"></div>
-
-
-    <!-- CONTEÚDO PRINCIPAL -->
 
     <main class="perfil-container">
 
@@ -36,9 +31,6 @@
 
         <div class="perfil-alerta perfil-alerta-sucesso" th:if="${perfilSucesso}" th:text="${perfilSucesso}"></div>
         <div class="perfil-alerta perfil-alerta-erro" th:if="${perfilErro}" th:text="${perfilErro}"></div>
-
-
-        <!-- IDENTIFICAÇÃO DO PACIENTE -->
 
         <section class="perfil-identificacao">
 
@@ -59,9 +51,6 @@
             </div>
 
         </section>
-
-
-        <!-- INFORMAÇÕES PESSOAIS -->
 
         <section class="perfil-card">
 
@@ -128,9 +117,6 @@
 
         </section>
 
-
-        <!-- AÇÕES -->
-
         <section class="perfil-acoes">
 
             <button type="button" id="btn-editar" class="perfil-button perfil-button-primary">
@@ -146,9 +132,6 @@
             </a>
 
         </section>
-
-
-        <!-- EDITAR CONTATO -->
 
         <section id="editar-contato" class="perfil-card"
                  th:classappend="${perfilErro == null} ? 'oculto' : ''">
@@ -185,9 +168,6 @@
 
         </section>
 
-
-        <!-- CONSULTAS -->
-
         <section id="consultas" class="perfil-card">
 
             <h2>
@@ -203,9 +183,6 @@
             <div th:replace="~{fragments/tabela-consultas :: tabela(${consultasAnteriores}, 'profissional', 'Nenhuma consulta encerrada.')}"></div>
 
         </section>
-
-
-        <!-- HISTÓRICO MÉDICO -->
 
         <section id="historico" class="perfil-card">
 

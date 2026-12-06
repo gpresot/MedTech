@@ -22,8 +22,6 @@ public class ProfissionalViewController {
         this.profissionalService = profissionalService;
     }
 
-    // ---------- LISTAGEM DE PROFISSIONAIS ----------
-
     @GetMapping("/pagina")
     public String listarProfissionais(Model model) {
 
@@ -33,8 +31,6 @@ public class ProfissionalViewController {
         return "profissionais";
     }
 
-    // ---------- INDICADORES DE ATENDIMENTO ----------
-
     @GetMapping("/indicadores/pagina")
     public String indicadores(Model model) {
 
@@ -42,8 +38,6 @@ public class ProfissionalViewController {
 
         return "indicadores";
     }
-
-    // ---------- EDIÇÃO DE PROFISSIONAL ----------
 
     @GetMapping("/editar/{id}")
     public String editarProfissional(@PathVariable Long id, Model model) {

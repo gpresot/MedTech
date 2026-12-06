@@ -13,7 +13,6 @@ public record PacienteResponse(
         String endereco,
         String email) {
 
-    /** 999.999.999-99; se o CPF não tiver 11 dígitos, devolve como está. */
     public String cpfFormatado() {
         if (cpf == null || cpf.length() != 11) {
             return cpf == null ? "—" : cpf;

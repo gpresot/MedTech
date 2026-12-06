@@ -1,6 +1,5 @@
 package com.example.MedTech.enums;
 
-/** Categoria do quarto e limite máximo de leitos permitido. */
 public enum TipoQuarto {
     ENFERMARIA(6),
     APARTAMENTO(2),

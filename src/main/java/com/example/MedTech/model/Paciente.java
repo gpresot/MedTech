@@ -36,7 +36,6 @@ public class Paciente {
     @Column(nullable = false, unique = true)
     private String email;
 
-    // Composição: o histórico nasce e morre junto com o paciente.
     @OneToOne(mappedBy = "paciente", cascade = CascadeType.ALL,
             orphanRemoval = true, fetch = FetchType.LAZY)
     private HistoricoMedico historicoMedico;

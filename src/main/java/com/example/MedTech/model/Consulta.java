@@ -9,6 +9,7 @@ import com.example.MedTech.enums.PrioridadeAtendimento;
 import com.example.MedTech.enums.StatusConsulta;
 import com.example.MedTech.enums.TipoConsulta;
 import com.example.MedTech.exception.RegraNegocioException;
+import com.example.MedTech.util.IntervalosAgenda;
 
 import jakarta.persistence.*;
 
@@ -21,8 +22,7 @@ import jakarta.persistence.*;
 @DiscriminatorColumn(name = "tipo_consulta")
 public abstract class Consulta extends Atendimento {
 
-    /** Tempo reservado na agenda para cada consulta (base da checagem de conflitos). */
-    public static final Duration DURACAO = Duration.ofMinutes(30);
+    public static final Duration DURACAO = IntervalosAgenda.CONSULTA;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "paciente_id", nullable = false)
@@ -63,31 +63,20 @@ public abstract class Consulta extends Atendimento {
 
     public abstract TipoConsulta getTipo();
 
-    /** Só a emergência tem prioridade; nas demais modalidades é {@code null}. */
     public PrioridadeAtendimento getPrioridade() {
         return null;
     }
 
-    /**
-     * A consulta ainda ocupa a agenda do profissional e do paciente? Cancelada e
-     * falta liberam o horário; as demais situações (inclusive concluída) não.
-     */
     public boolean ocupaAgenda() {
         return status != StatusConsulta.CANCELADA && status != StatusConsulta.NAO_COMPARECEU;
     }
 
-    /**
-     * Os intervalos [início, início + {@link #DURACAO}) se sobrepõem? Compara só
-     * dentro do mesmo dia; consultas coladas (uma termina quando a outra começa)
-     * não conflitam.
-     */
     public boolean conflitaCom(LocalDate outraData, LocalTime outroHorario) {
-        if (data == null || horario == null || outraData == null || outroHorario == null
-                || !data.equals(outraData)) {
+        if (data == null || horario == null || outraData == null || outroHorario == null) {
             return false;
         }
-        long diferenca = Math.abs(Duration.between(horario, outroHorario).toMinutes());
-        return diferenca < DURACAO.toMinutes();
+        return IntervalosAgenda.sobrepostos(
+                getDataHoraPrevista(), DURACAO, LocalDateTime.of(outraData, outroHorario), DURACAO);
     }
 
     @Override

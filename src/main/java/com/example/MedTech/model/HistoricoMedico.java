@@ -13,11 +13,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
-/**
- * Guarda as informações relevantes do paciente. Internações e procedimentos
- * são consultados pelos próprios repositórios (ligados ao paciente), assim
- * o histórico nunca fica desatualizado em relação a eles.
- */
 @Entity
 @Table(name = "historicos_medicos")
 public class HistoricoMedico {

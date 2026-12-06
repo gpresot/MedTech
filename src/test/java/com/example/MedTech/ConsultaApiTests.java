@@ -35,6 +35,7 @@ import jakarta.persistence.EntityManager;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -91,7 +92,7 @@ class ConsultaApiTests {
 
     @Test
     void cadastrarEConsultarRetornaDtoSemExporEntidades() throws Exception {
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "14:00:00")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.pacienteId").value(paciente.getId()))
@@ -132,7 +133,7 @@ class ConsultaApiTests {
     @Test
     void impedirDoisTiposNoMesmoHorarioDoProfissional() throws Exception {
         consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario));
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("EMERGENCIA", "14:00:00")))
                 .andExpect(status().isConflict());
         assertEquals(1, consultaRepository.count());
@@ -153,10 +154,10 @@ class ConsultaApiTests {
     @Test
     void atualizarNaoConflitaComPropriaConsulta() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "14:00:00")))
                 .andExpect(status().isOk());
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "15:00:00")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.horario").value("15:00:00"));
@@ -167,7 +168,7 @@ class ConsultaApiTests {
         consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario));
         Long id = consultaService.agendar(
                 requisicao(TipoConsulta.ROTINA, horario.plusHours(1))).id();
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "14:00:00")))
                 .andExpect(status().isConflict());
         assertEquals(horario.plusHours(1), consultaRepository.findById(id).orElseThrow().getHorario());
@@ -176,7 +177,7 @@ class ConsultaApiTests {
     @Test
     void cancelarPreservaHistoricoELiberaHorario() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
-        mvc.perform(delete("/consultas/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/consultas/{id}", id).with(csrf())).andExpect(status().isNoContent());
         assertEquals(StatusConsulta.CANCELADA,
                 consultaRepository.findById(id).orElseThrow().getStatus());
         consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario));
@@ -190,17 +191,17 @@ class ConsultaApiTests {
     @Test
     void iniciarEConcluirRegistraObservacoes() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
-        mvc.perform(post("/consultas/{id}/iniciar", id))
+        mvc.perform(post("/consultas/{id}/iniciar", id).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("EM_ATENDIMENTO"));
-        mvc.perform(post("/consultas/{id}/concluir", id)
+        mvc.perform(post("/consultas/{id}/concluir", id).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"observacoes\":\"Paciente orientado.\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONCLUIDA"))
                 .andExpect(jsonPath("$.observacoesMedicas").value("Paciente orientado."));
-        mvc.perform(delete("/consultas/{id}", id)).andExpect(status().isConflict());
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(delete("/consultas/{id}", id).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "15:00:00")))
                 .andExpect(status().isConflict());
     }
@@ -208,13 +209,13 @@ class ConsultaApiTests {
     @Test
     void naoConcluirSemIniciarNemReabrirCancelada() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
-        mvc.perform(post("/consultas/{id}/concluir", id)
+        mvc.perform(post("/consultas/{id}/concluir", id).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"observacoes\":\"Teste\"}"))
                 .andExpect(status().isConflict());
         consultaService.cancelar(id);
-        mvc.perform(post("/consultas/{id}/iniciar", id)).andExpect(status().isConflict());
-        mvc.perform(delete("/consultas/{id}", id)).andExpect(status().isConflict());
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas/{id}/iniciar", id).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(delete("/consultas/{id}", id).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "15:00:00")))
                 .andExpect(status().isConflict());
     }
@@ -222,14 +223,14 @@ class ConsultaApiTests {
     @Test
     void naoAlterarTipoDaConsultaExistente() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ESPECIALIZADA", "14:00:00")))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void validarDadosObrigatoriosETiposInvalidos() throws Exception {
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.pacienteId").exists())
                 .andExpect(jsonPath("$.profissionalId").exists())
@@ -237,29 +238,29 @@ class ConsultaApiTests {
                 .andExpect(jsonPath("$.horario").exists())
                 .andExpect(jsonPath("$.motivo").exists())
                 .andExpect(jsonPath("$.tipo").exists());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("INVALIDO", "14:00:00")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "25:00:00")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "14:00:00").replace("Avaliação", "   ")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(put("/consultas/1").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(put("/consultas/1").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void retornar404ParaRecursosInexistentes() throws Exception {
         mvc.perform(get("/consultas/999999")).andExpect(status().isNotFound());
-        mvc.perform(delete("/consultas/999999")).andExpect(status().isNotFound());
+        mvc.perform(delete("/consultas/999999").with(csrf())).andExpect(status().isNotFound());
         mvc.perform(get("/consultas/paciente/999999")).andExpect(status().isNotFound());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "14:00:00")
                         .replace("\"pacienteId\":" + paciente.getId(), "\"pacienteId\":999999")))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "14:00:00")
                         .replace("\"profissionalId\":" + profissional.getId(),
                                 "\"profissionalId\":999999")))
@@ -280,7 +281,7 @@ class ConsultaApiTests {
     void naoPermiteAgendarEmDataPassada() throws Exception {
         String passado = corpo("ROTINA", "14:00:00")
                 .replace("2027-03-10", LocalDate.now().minusDays(1).toString());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON).content(passado))
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(passado))
                 .andExpect(status().isConflict());
     }
 
@@ -306,27 +307,27 @@ class ConsultaApiTests {
     @Test
     void confirmarEIniciarConsulta() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
-        mvc.perform(post("/consultas/{id}/confirmar", id))
+        mvc.perform(post("/consultas/{id}/confirmar", id).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMADA"));
-        mvc.perform(post("/consultas/{id}/confirmar", id)).andExpect(status().isConflict());
-        mvc.perform(post("/consultas/{id}/iniciar", id))
+        mvc.perform(post("/consultas/{id}/confirmar", id).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post("/consultas/{id}/iniciar", id).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("EM_ATENDIMENTO"));
-        mvc.perform(post("/consultas/{id}/nao-compareceu", id)).andExpect(status().isConflict());
+        mvc.perform(post("/consultas/{id}/nao-compareceu", id).with(csrf())).andExpect(status().isConflict());
     }
 
     @Test
     void registrarFaltaNaoReabreConsulta() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
         consultaService.confirmar(id);
-        mvc.perform(post("/consultas/{id}/nao-compareceu", id))
+        mvc.perform(post("/consultas/{id}/nao-compareceu", id).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("NAO_COMPARECEU"));
-        mvc.perform(post("/consultas/{id}/iniciar", id)).andExpect(status().isConflict());
-        mvc.perform(post("/consultas/{id}/confirmar", id)).andExpect(status().isConflict());
-        mvc.perform(delete("/consultas/{id}", id)).andExpect(status().isConflict());
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas/{id}/iniciar", id).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post("/consultas/{id}/confirmar", id).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(delete("/consultas/{id}", id).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "15:00:00")))
                 .andExpect(status().isConflict());
     }
@@ -338,10 +339,10 @@ class ConsultaApiTests {
                         "\"profissionalId\":" + especialista.getId())
                 .replace("\"tipo\":\"ESPECIALIZADA\"",
                         "\"tipo\":\"ESPECIALIZADA\",\"especialidade\":\"CARDIOLOGIA\"");
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoEspecializada.replace("CARDIOLOGIA", "ORTOPEDIA")))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoEspecializada))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.especialidade").value("CARDIOLOGIA"));
@@ -349,20 +350,20 @@ class ConsultaApiTests {
 
     @Test
     void especializadaNaoAceitaClinicoNemEspecialidadeVazia() throws Exception {
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ESPECIALIZADA", "14:00:00")))
                 .andExpect(status().isConflict());
         String corpoClinico = corpo("ESPECIALIZADA", "14:00:00")
                 .replace("\"tipo\":\"ESPECIALIZADA\"",
                         "\"tipo\":\"ESPECIALIZADA\",\"especialidade\":\"CARDIOLOGIA\"");
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoClinico))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void rotinaExigeClinicoGeral() throws Exception {
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo("ROTINA", "14:00:00")
                         .replace("\"profissionalId\":" + profissional.getId(),
                                 "\"profissionalId\":" + especialista.getId())))
@@ -373,19 +374,19 @@ class ConsultaApiTests {
     void validarEspecialidadeNovamenteAntesDeIniciar() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ESPECIALIZADA, horario)).id();
         especialista.setEspecialidade(Especialidade.ORTOPEDIA);
-        mvc.perform(post("/consultas/{id}/iniciar", id)).andExpect(status().isConflict());
+        mvc.perform(post("/consultas/{id}/iniciar", id).with(csrf())).andExpect(status().isConflict());
     }
 
     @Test
     void emergenciaExigePrioridadePredefinida() throws Exception {
         String corpoEmergencia = corpo("EMERGENCIA", "14:00:00");
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoEmergencia.replace(",\"prioridade\":\"ALTA\"", "")))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoEmergencia.replace("\"ALTA\"", "\"INVALIDA\"")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoEmergencia.replace("\"ALTA\"", "\"CRITICA\"")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.prioridade").value("CRITICA"));
@@ -430,15 +431,15 @@ class ConsultaApiTests {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario)).id();
         String corpoEncaminhamento = "{\"especialidade\":\"CARDIOLOGIA\"}";
         // Ainda não iniciada: não pode encaminhar.
-        mvc.perform(post("/consultas/{id}/encaminhar", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas/{id}/encaminhar", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoEncaminhamento))
                 .andExpect(status().isConflict());
         consultaService.iniciar(id);
-        mvc.perform(post("/consultas/{id}/encaminhar", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas/{id}/encaminhar", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoEncaminhamento))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.especialidadeEncaminhada").value("CARDIOLOGIA"));
-        mvc.perform(post("/consultas/{id}/encaminhar", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas/{id}/encaminhar", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
                 .andExpect(status().isBadRequest());
     }
@@ -447,7 +448,7 @@ class ConsultaApiTests {
     void somenteConsultaDeRotinaGeraEncaminhamento() throws Exception {
         Long id = consultaService.agendar(requisicao(TipoConsulta.ESPECIALIZADA, horario)).id();
         consultaService.iniciar(id);
-        mvc.perform(post("/consultas/{id}/encaminhar", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas/{id}/encaminhar", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"especialidade\":\"ORTOPEDIA\"}"))
                 .andExpect(status().isConflict());
     }
@@ -487,9 +488,9 @@ class ConsultaApiTests {
     @Test
     void profissionalComConsultaNaoPodeSerExcluido() throws Exception {
         consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario));
-        mvc.perform(delete("/profissionais/{id}", profissional.getId()))
+        mvc.perform(delete("/profissionais/{id}", profissional.getId()).with(csrf()))
                 .andExpect(status().isConflict());
-        mvc.perform(delete("/profissionais/999999")).andExpect(status().isNotFound());
+        mvc.perform(delete("/profissionais/999999").with(csrf())).andExpect(status().isNotFound());
     }
 
     private ConsultaRequest requisicao(TipoConsulta tipo, LocalTime hora) {

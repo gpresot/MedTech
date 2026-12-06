@@ -14,10 +14,6 @@ import com.example.MedTech.repository.HistoricoMedicoRepository;
 import com.example.MedTech.repository.InternacaoRepository;
 import com.example.MedTech.repository.ProcedimentoCirurgicoRepository;
 
-/**
- * Monta o histórico médico reunindo as informações do paciente, suas
- * internações e seus procedimentos cirúrgicos.
- */
 @Service
 @Transactional(readOnly = true)
 public class HistoricoMedicoService {

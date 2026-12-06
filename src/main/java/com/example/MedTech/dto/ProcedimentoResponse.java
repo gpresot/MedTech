@@ -13,6 +13,8 @@ public record ProcedimentoResponse(
         String pacienteNome,
         Long cirurgiaoId,
         String cirurgiaoNome,
+        Long salaCirurgicaId,
+        String salaCirurgicaNome,
         String descricao,
         TipoCirurgia tipo,
         LocalDateTime dataHora,
@@ -28,6 +30,8 @@ public record ProcedimentoResponse(
                 p.getId(), p.getInternacao().getId(),
                 paciente.getId(), paciente.getNome(),
                 p.getCirurgiao().getId(), p.getCirurgiao().getNome(),
+                p.getSalaCirurgica() != null ? p.getSalaCirurgica().getId() : null,
+                p.getSalaCirurgica() != null ? p.getSalaCirurgica().getNome() : null,
                 p.getDescricao(), p.getTipo(), p.getDataHora(),
                 p.getDataHoraInicioEfetivo(), p.getDataHoraFimEfetivo(), p.getStatus(),
                 p.getObservacoesPreOperatorias(), p.getObservacoesPosOperatorias());

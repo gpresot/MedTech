@@ -20,12 +20,8 @@
 
 <body>
 
-    <!-- CABEÇALHO -->
 
 <div th:replace="~{fragments/navbar :: navbar}"></div>
-
-
-    <!-- CONTEÚDO PRINCIPAL -->
 
     <main class="perfil-container">
 
@@ -35,9 +31,6 @@
 
         <div class="perfil-alerta perfil-alerta-sucesso" th:if="${perfilSucesso}" th:text="${perfilSucesso}"></div>
         <div class="perfil-alerta perfil-alerta-erro" th:if="${perfilErro}" th:text="${perfilErro}"></div>
-
-
-        <!-- IDENTIFICAÇÃO DO PROFISSIONAL -->
 
         <section class="perfil-identificacao">
 
@@ -59,9 +52,6 @@
 
         </section>
 
-
-        <!-- INFORMAÇÕES PROFISSIONAIS -->
-
         <section class="perfil-card">
 
             <h2>
@@ -69,9 +59,6 @@
             </h2>
 
             <div class="perfil-info-grid">
-
-                <!-- NOME -->
-
                 <div class="perfil-info">
 
                     <span>Nome</span>
@@ -81,9 +68,6 @@
                     </strong>
 
                 </div>
-
-
-                <!-- REGISTRO -->
 
                 <div class="perfil-info">
 
@@ -95,9 +79,6 @@
 
                 </div>
 
-
-                <!-- ESPECIALIDADE -->
-
                 <div class="perfil-info">
 
                     <span>Especialidade</span>
@@ -108,9 +89,6 @@
 
                 </div>
 
-
-                <!-- TELEFONE -->
-
                 <div class="perfil-info">
 
                     <span>Telefone</span>
@@ -120,9 +98,6 @@
                     </strong>
 
                 </div>
-
-
-                <!-- E-MAIL -->
 
                 <div class="perfil-info">
 
@@ -137,9 +112,6 @@
             </div>
 
         </section>
-
-
-        <!-- AÇÕES -->
 
         <section class="perfil-acoes">
 
@@ -156,9 +128,6 @@
             </a>
 
         </section>
-
-
-        <!-- EDITAR PERFIL -->
 
         <section id="editar-contato" class="perfil-card"
                  th:classappend="${perfilErro == null} ? 'oculto' : ''">
@@ -192,9 +161,6 @@
             </form>
 
         </section>
-
-
-        <!-- CONSULTAS -->
 
         <section id="consultas" class="perfil-card">
 

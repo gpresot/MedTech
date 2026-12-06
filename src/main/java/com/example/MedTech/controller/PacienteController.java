@@ -55,8 +55,6 @@ public class PacienteController {
         return ResponseEntity.noContent().build();
     }
 
-    // ---------- HISTÓRICO MÉDICO ----------
-
     @GetMapping("/{id}/historico")
     public HistoricoMedicoResponse consultarHistorico(@PathVariable Long id) {
         return historicoService.consultar(id);

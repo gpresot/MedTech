@@ -1,8 +1,4 @@
 
-/* ========================================
-   CONFIGURAÇÕES GERAIS
-======================================== */
-
 * {
     margin: 0;
     padding: 0;
@@ -15,10 +11,6 @@ body {
     color: #00334F;
     min-height: 100vh;
 }
-
-/* ========================================
-   CONTAINER PRINCIPAL
-======================================== */
 
 .register-container {
     width: 90%;
@@ -34,10 +26,6 @@ body {
     border-radius: 12px;
     box-shadow: 0 4px 18px rgba(0, 51, 79, 0.08);
 }
-
-/* ========================================
-   ÁREA DA LOGO
-======================================== */
 
 .register-image-logo-container {
     flex: 1;
@@ -61,10 +49,6 @@ body {
     object-fit: contain;
 }
 
-/* ========================================
-   ÁREA DO FORMULÁRIO
-======================================== */
-
 .register-form-area {
     flex: 1;
     width: 100%;
@@ -77,10 +61,6 @@ body {
     width: 100%;
 }
 
-/* ========================================
-   TÍTULO
-======================================== */
-
 .register-title {
     color: #005380;
     font-size: 25px;
@@ -89,20 +69,12 @@ body {
     margin-bottom: 25px;
 }
 
-/* ========================================
-   LABELS
-======================================== */
-
 .register-form label {
     color: #00334F;
     font-size: 14px;
     font-weight: 600;
     margin-bottom: 7px;
 }
-
-/* ========================================
-   CAMPOS DE ENTRADA
-======================================== */
 
 .register-form input,
 .register-form select {
@@ -133,19 +105,11 @@ body {
     cursor: pointer;
 }
 
-/* ========================================
-   MENSAGEM DE ERRO
-======================================== */
-
 .register-form > div {
     margin-bottom: 15px;
     font-size: 13px;
     color: #DC3545;
 }
-
-/* ========================================
-   BOTÃO DE REGISTRO
-======================================== */
 
 .register-button-container {
     display: flex;
@@ -170,10 +134,6 @@ body {
     background-color: #00334F;
 }
 
-/* ========================================
-   REDIRECIONAMENTO PARA LOGIN
-======================================== */
-
 .register-redirect-options {
     margin-top: 22px;
     text-align: center;
@@ -191,10 +151,6 @@ body {
     color: #00334F;
     text-decoration: underline;
 }
-
-/* ========================================
-   RESPONSIVIDADE
-======================================== */
 
 @media (max-width: 768px) {
 

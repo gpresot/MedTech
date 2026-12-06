@@ -2,6 +2,7 @@
 package com.example.MedTech.model;
 
 import jakarta.persistence.*;
+import com.example.MedTech.enums.TipoUsuario;
 
 @Entity
 @Table(name = "medtech_usuarios")
@@ -17,12 +18,21 @@ public class Usuario {
     @Column(nullable = false)
     private String senha;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_usuario")
+    private TipoUsuario tipoUsuario;
+
     public Usuario() {
     }
 
-    public Usuario(String email, String senha) {
+    public Usuario(String email, String senha, TipoUsuario tipoUsuario) {
         this.email = email;
         this.senha = senha;
+        this.tipoUsuario = tipoUsuario;
+    }
+
+    public TipoUsuario getTipoUsuario() {
+        return tipoUsuario;
     }
 
     public Long getId() {

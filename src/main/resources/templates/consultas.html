@@ -10,6 +10,8 @@
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
     <link rel="stylesheet" th:href="@{/css/gestao.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -23,7 +25,6 @@
             <p>Agendamento e acompanhamento das consultas</p>
         </header>
 
-        <!-- AGENDAR -->
         <section class="caixa">
             <h2>Agendar consulta</h2>
 
@@ -92,10 +93,8 @@
             <p id="mensagemForm" class="mensagem"></p>
         </section>
 
-        <!-- AÇÃO (concluir) -->
         <section class="caixa oculto" id="painelAcao"></section>
 
-        <!-- LISTA -->
         <section class="caixa">
 
             <div class="topo-caixa">
@@ -115,7 +114,30 @@
                 </label>
             </div>
 
-            <p id="mensagemLista" class="mensagem"></p>
+            <form id="formFiltrosConsulta" class="form-grid">
+                <div class="campo"><label for="filtroPaciente">Paciente</label>
+                    <select id="filtroPaciente"><option value="">Todos</option></select></div>
+                <div class="campo"><label for="filtroProfissional">Profissional</label>
+                    <select id="filtroProfissional"><option value="">Todos</option></select></div>
+                <div class="campo"><label for="filtroTipo">Modalidade</label>
+                    <select id="filtroTipo"><option value="">Todas</option>
+                        <option value="ROTINA">Rotina</option><option value="ESPECIALIZADA">Especializada</option>
+                        <option value="EMERGENCIA">Emergência</option></select></div>
+                <div class="campo"><label for="filtroPrioridade">Prioridade</label>
+                    <select id="filtroPrioridade"><option value="">Todas</option>
+                        <option value="CRITICA">Crítica</option><option value="ALTA">Alta</option>
+                        <option value="MODERADA">Moderada</option><option value="BAIXA">Baixa</option></select></div>
+                <div class="campo"><label for="filtroDe">De</label><input type="date" id="filtroDe"></div>
+                <div class="campo"><label for="filtroAte">Até</label><input type="date" id="filtroAte"></div>
+                <div class="campo"><label for="filtroOrdem">Ordenar por</label>
+                    <select id="filtroOrdem"><option value="">Agenda</option><option value="DATA_HORA">Data e horário</option>
+                        <option value="PRIORIDADE">Prioridade (urgente primeiro)</option><option value="PACIENTE">Paciente</option>
+                        <option value="PROFISSIONAL">Profissional</option><option value="STATUS">Situação</option></select></div>
+                <div class="campo campo-acoes"><button type="submit" class="botao">Aplicar filtros</button>
+                    <button type="button" class="botao botao-secundario" id="limparFiltros">Limpar</button>
+                    <button type="button" class="botao botao-secundario" id="filaEmergencia">Fila de emergência</button></div>
+            </form>
+            <p id="mensagemLista" class="mensagem" role="status"></p>
             <div id="listaConsultas"></div>
         </section>
 
@@ -137,8 +159,6 @@
 
         document.getElementById("data").min = hoje();
 
-        // ---------- LISTAS DE SELEÇÃO ----------
-
         function preencherSelect(select, itens, textoPadrao, textoVazio) {
             if (!itens.length) {
                 select.replaceChildren(el("option", { value: "" }, textoVazio));
@@ -155,6 +175,10 @@
             try {
                 const [pacientes, lista] = await Promise.all([api("/pacientes"), api("/profissionais")]);
                 profissionais = lista;
+                const fp = document.getElementById("filtroPaciente");
+                const fm = document.getElementById("filtroProfissional");
+                fp.replaceChildren(el("option", { value: "" }, "Todos"), ...pacientes.map(p => el("option", { value: p.id }, p.nome)));
+                fm.replaceChildren(el("option", { value: "" }, "Todos"), ...lista.map(p => el("option", { value: p.id }, p.nome)));
 
                 preencherSelect(document.getElementById("pacienteId"),
                     pacientes.map(p => ({ valor: p.id, texto: `${p.nome} — CPF ${formatarCpf(p.cpf)}` })),
@@ -174,7 +198,6 @@
             }
         }
 
-        // Cada tipo de consulta aceita um tipo de profissional (regra do backend).
         function profissionaisDoTipo() {
             const tipo = campoTipo.value;
 
@@ -216,8 +239,6 @@
         campoTipo.addEventListener("change", atualizarCamposDoTipo);
         campoEspecialidade.addEventListener("change", atualizarProfissionais);
 
-        // ---------- AGENDAR ----------
-
         form.addEventListener("submit", async (evento) => {
             evento.preventDefault();
 
@@ -252,8 +273,6 @@
             }
         });
 
-        // ---------- LISTA ----------
-
         function tipoTexto(c) {
             if (c.tipo === "ESPECIALIZADA") {
                 return `Especializada — ${rotulo(c.especialidade)}`;
@@ -275,20 +294,33 @@
 
         async function carregarConsultas() {
             try {
-                const status = filtroStatus.value;
-                const consultas = await api(status ? `/consultas?status=${status}` : "/consultas");
-
-                const chave = c => c.data + "T" + c.horario;
-                const abertas = consultas.filter(c => EM_ABERTO.includes(c.status))
-                    .sort((a, b) => chave(a).localeCompare(chave(b)));
-                const encerradas = consultas.filter(c => !EM_ABERTO.includes(c.status))
-                    .sort((a, b) => chave(b).localeCompare(chave(a)));
-
+                const params = new URLSearchParams();
+                const campos = { status: "filtroStatus", pacienteId: "filtroPaciente",
+                    profissionalId: "filtroProfissional", tipo: "filtroTipo", prioridade: "filtroPrioridade",
+                    de: "filtroDe", ate: "filtroAte", ordenarPor: "filtroOrdem" };
+                Object.entries(campos).forEach(([nome, id]) => {
+                    const valor = document.getElementById(id).value;
+                    if (valor) params.set(nome, valor);
+                });
+                if (params.has("de") && params.has("ate") && params.get("de") > params.get("ate")) {
+                    throw new Error("A data inicial não pode ser posterior à data final.");
+                }
+                const consultas = await api("/consultas?" + params.toString());
+                let ordenadas = consultas;
+                if (!params.has("ordenarPor") && params.get("tipo") !== "EMERGENCIA") {
+                    const chave = c => c.data + "T" + c.horario;
+                    const abertas = consultas.filter(c => EM_ABERTO.includes(c.status))
+                        .sort((a, b) => chave(a).localeCompare(chave(b)));
+                    const encerradas = consultas.filter(c => !EM_ABERTO.includes(c.status))
+                        .sort((a, b) => chave(b).localeCompare(chave(a)));
+                    ordenadas = [...abertas, ...encerradas];
+                }
+                mostrarMensagem(msgLista, "", "");
                 desenharLista(
                     document.getElementById("listaConsultas"),
                     "Nenhuma consulta encontrada.",
                     ["Paciente", "Profissional", "Tipo", "Data", "Horário", "Motivo", "Situação", "Ações"],
-                    [...abertas, ...encerradas].map(c => [
+                    ordenadas.map(c => [
                         c.pacienteNome,
                         c.profissionalNome,
                         tipoTexto(c),
@@ -305,6 +337,23 @@
         }
 
         filtroStatus.addEventListener("change", carregarConsultas);
+        const filtros = document.getElementById("formFiltrosConsulta");
+        filtros.addEventListener("submit", evento => {
+            evento.preventDefault();
+            carregarConsultas();
+        });
+        document.getElementById("limparFiltros").addEventListener("click", () => {
+            filtros.reset();
+            filtroStatus.value = "";
+            carregarConsultas();
+        });
+        document.getElementById("filaEmergencia").addEventListener("click", () => {
+            filtros.reset();
+            filtroStatus.value = "";
+            document.getElementById("filtroTipo").value = "EMERGENCIA";
+            document.getElementById("filtroOrdem").value = "PRIORIDADE";
+            carregarConsultas();
+        });
 
         function botao(texto, classe, funcao) {
             return el("button", { type: "button", class: "botao " + classe, onclick: funcao }, texto);
@@ -316,6 +365,7 @@
 
             if (c.status === "AGENDADA") {
                 lista.push(botao("Confirmar", "", () => executar(c, "confirmar", "Consulta confirmada!")));
+                lista.push(botao("Remarcar", "botao-secundario", () => remarcar(c)));
             }
             if (aguardando) {
                 lista.push(botao("Iniciar", "", () => executar(c, "iniciar", "Atendimento iniciado!")));
@@ -329,6 +379,9 @@
                 lista.push(botao("Cancelar", "botao-perigo", () => cancelar(c)));
             }
 
+            if (c.tipo === "ROTINA" && ["EM_ATENDIMENTO", "CONCLUIDA"].includes(c.status)) {
+                lista.push(botao("Encaminhar", "botao-secundario", () => encaminhar(c)));
+            }
             return lista.length ? lista : "—";
         }
 
@@ -342,6 +395,47 @@
             } catch (erro) {
                 mostrarMensagem(msgLista, erro.message, "erro");
             }
+        }
+
+        function remarcar(c) {
+            abrirPainel({
+                titulo: `Remarcar consulta de ${c.pacienteNome}`,
+                rotulo: "Nova data e horário",
+                tipo: "datetime-local",
+                valor: c.data + "T" + c.horario.slice(0, 5),
+                confirmar: "Salvar horário",
+                onConfirmar: async (valor) => {
+                    const [data, horario] = valor.split("T");
+                    await api(`/consultas/${c.id}`, {
+                        method: "PUT",
+                        body: { pacienteId: c.pacienteId, profissionalId: c.profissionalId,
+                            data, horario, tipo: c.tipo, especialidade: c.especialidade,
+                            prioridade: c.prioridade, motivo: c.motivo,
+                            observacoesMedicas: c.observacoesMedicas }
+                    });
+                    await carregarConsultas();
+                    mostrarMensagem(msgLista, "Consulta remarcada!", "sucesso");
+                }
+            });
+        }
+
+        function encaminhar(c) {
+            abrirPainel({
+                titulo: `Encaminhar ${c.pacienteNome} para especialista`,
+                rotulo: "Especialidade",
+                tipo: "select",
+                opcoes: ["CARDIOLOGIA", "NEUROLOGIA", "ORTOPEDIA", "DERMATOLOGIA", "PEDIATRIA",
+                    "OFTALMOLOGIA", "PSIQUIATRIA", "ENDOCRINOLOGIA", "GINECOLOGIA", "UROLOGIA"],
+                valor: c.especialidadeEncaminhada || "",
+                confirmar: "Registrar encaminhamento",
+                onConfirmar: async (especialidade) => {
+                    await api(`/consultas/${c.id}/encaminhar`, {
+                        method: "POST", body: { especialidade }
+                    });
+                    await carregarConsultas();
+                    mostrarMensagem(msgLista, "Encaminhamento registrado!", "sucesso");
+                }
+            });
         }
 
         function concluir(c) {

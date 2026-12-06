@@ -9,7 +9,10 @@
 
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
     <link rel="stylesheet" th:href="@{/css/gestao.css}">
+    <link rel="stylesheet" th:href="@{/css/indicadores.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -23,7 +26,27 @@
             <p>Gerenciamento de quartos, lotação e manutenção</p>
         </header>
 
-        <!-- FORMULÁRIO (cadastro e edição) -->
+        <section class="caixa" aria-label="Ocupação dos quartos">
+            <div class="cartoes" aria-live="polite">
+                <div class="cartao">
+                    <span class="cartao-titulo">Total de quartos</span>
+                    <span class="cartao-valor" id="totalQuartos">—</span>
+                </div>
+                <div class="cartao">
+                    <span class="cartao-titulo">Com vagas</span>
+                    <span class="cartao-valor" id="quartosDisponiveis">—</span>
+                </div>
+                <div class="cartao">
+                    <span class="cartao-titulo">Lotados</span>
+                    <span class="cartao-valor" id="quartosOcupados">—</span>
+                </div>
+                <div class="cartao">
+                    <span class="cartao-titulo">Em manutenção</span>
+                    <span class="cartao-valor" id="quartosManutencao">—</span>
+                </div>
+            </div>
+        </section>
+
         <section class="caixa">
             <h2 id="tituloForm">Cadastrar quarto</h2>
 
@@ -63,7 +86,6 @@
             <p id="mensagemForm" class="mensagem"></p>
         </section>
 
-        <!-- LISTA -->
         <section class="caixa">
 
             <div class="topo-caixa">
@@ -73,6 +95,31 @@
                     <input type="checkbox" id="soDisponiveis">
                     Mostrar só quartos com vaga
                 </label>
+            </div>
+
+            <div class="form-grid">
+                <div class="campo">
+                    <label for="filtroTipo">Tipo de quarto</label>
+                    <select id="filtroTipo">
+                        <option value="">Todos</option>
+                        <option value="ENFERMARIA">Enfermaria</option>
+                        <option value="APARTAMENTO">Apartamento</option>
+                        <option value="UTI">UTI</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="filtroStatus">Situação</label>
+                    <select id="filtroStatus">
+                        <option value="">Todas</option>
+                        <option value="DISPONIVEL">Com vagas</option>
+                        <option value="OCUPADO">Lotado</option>
+                        <option value="MANUTENCAO">Em manutenção</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="filtroAndar">Andar</label>
+                    <input type="number" id="filtroAndar" min="0" placeholder="Todos">
+                </div>
             </div>
 
             <p id="mensagemLista" class="mensagem"></p>
@@ -90,8 +137,10 @@
         const filtro = document.getElementById("soDisponiveis");
         const campoTipo = document.getElementById("tipo");
         const campoCapacidade = document.getElementById("capacidadeMaxima");
+        const filtroTipo = document.getElementById("filtroTipo");
+        const filtroStatus = document.getElementById("filtroStatus");
+        const filtroAndar = document.getElementById("filtroAndar");
 
-        // Limite de leitos de cada tipo (mesma regra do backend: TipoQuarto).
         const LIMITES = { ENFERMARIA: 6, APARTAMENTO: 2, UTI: 1 };
 
         function aplicarLimite() {
@@ -107,12 +156,38 @@
 
         async function carregar() {
             try {
-                const quartos = await api(filtro.checked ? "/quartos/disponiveis" : "/quartos");
-                quartos.sort((a, b) => a.andar - b.andar || a.numero - b.numero);
+                const parametros = new URLSearchParams();
+                if (filtroTipo.value) {
+                    parametros.set("tipo", filtroTipo.value);
+                }
+                if (filtroStatus.value) {
+                    parametros.set("status", filtroStatus.value);
+                }
+                if (filtroAndar.value !== "") {
+                    parametros.set("andar", filtroAndar.value);
+                }
+                if (filtro.checked) {
+                    if (filtroStatus.value && filtroStatus.value !== "DISPONIVEL") {
+                        desenhar([]);
+                        await carregarOcupacao();
+                        return;
+                    }
+                    parametros.set("status", "DISPONIVEL");
+                }
+                const quartos = await api("/quartos?" + parametros.toString());
                 desenhar(quartos);
+                await carregarOcupacao();
             } catch (erro) {
                 mostrarMensagem(msgLista, erro.message, "erro");
             }
+        }
+
+        async function carregarOcupacao() {
+            const ocupacao = await api("/quartos/ocupacao");
+            document.getElementById("totalQuartos").textContent = ocupacao.total;
+            document.getElementById("quartosDisponiveis").textContent = ocupacao.disponiveis;
+            document.getElementById("quartosOcupados").textContent = ocupacao.ocupados;
+            document.getElementById("quartosManutencao").textContent = ocupacao.emManutencao;
         }
 
         function seloStatus(status) {
@@ -123,7 +198,7 @@
         function desenhar(quartos) {
             desenharLista(
                 document.getElementById("listaQuartos"),
-                filtro.checked ? "Nenhum quarto com vaga no momento." : "Nenhum quarto cadastrado.",
+                "Nenhum quarto encontrado para os filtros selecionados.",
                 ["Número", "Tipo", "Andar", "Ocupação", "Vagas", "Situação", "Ações"],
                 quartos.map(q => [
                     q.numero,
@@ -237,6 +312,9 @@
         }
 
         filtro.addEventListener("change", carregar);
+        filtroTipo.addEventListener("change", carregar);
+        filtroStatus.addEventListener("change", carregar);
+        filtroAndar.addEventListener("change", carregar);
 
         carregar();
     </script>

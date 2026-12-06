@@ -12,11 +12,17 @@ public record ProcedimentoRequest(
         @NotBlank(message = "A descrição é obrigatória.") String descricao,
         @NotNull(message = "A data e hora são obrigatórias.") LocalDateTime dataHora,
         String observacoesPreOperatorias,
-        TipoCirurgia tipo) {
+        TipoCirurgia tipo,
+        @NotNull(message = "A sala cirúrgica é obrigatória.") Long salaCirurgicaId) {
+
+    public ProcedimentoRequest(Long internacaoId, Long cirurgiaoId, String descricao,
+            LocalDateTime dataHora, String observacoesPreOperatorias, TipoCirurgia tipo) {
+        this(internacaoId, cirurgiaoId, descricao, dataHora, observacoesPreOperatorias, tipo, null);
+    }
 
     public ProcedimentoRequest(Long internacaoId, Long cirurgiaoId, String descricao,
             LocalDateTime dataHora, String observacoesPreOperatorias) {
         this(internacaoId, cirurgiaoId, descricao, dataHora, observacoesPreOperatorias,
-                TipoCirurgia.ELETIVA);
+                TipoCirurgia.ELETIVA, null);
     }
 }

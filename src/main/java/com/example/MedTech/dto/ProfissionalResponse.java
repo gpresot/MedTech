@@ -8,7 +8,6 @@ import com.example.MedTech.model.MedicoClinicoGeral;
 import com.example.MedTech.model.MedicoEspecialista;
 import com.example.MedTech.model.Profissional;
 
-/** Resposta da API de profissionais: inclui a categoria (CLINICO, ESPECIALISTA, CIRURGIAO). */
 public record ProfissionalResponse(
         Long id,
         String tipo,
