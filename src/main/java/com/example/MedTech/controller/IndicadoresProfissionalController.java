@@ -14,12 +14,7 @@ import com.example.MedTech.dto.AtendimentosPorModalidadeResponse;
 import com.example.MedTech.dto.AtendimentosPorProfissionalResponse;
 import com.example.MedTech.service.IndicadoresProfissionalService;
 
-/**
- * Indicadores de atendimento. Parâmetros opcionais em todos os endpoints:
- * {@code de} e {@code ate} (AAAA-MM-DD, inclusivos) e
- * {@code apenasConcluidos} (padrão false: conta tudo que não foi cancelado
- * nem falta).
- */
+
 @RestController
 @RequestMapping("/profissionais/indicadores")
 public class IndicadoresProfissionalController {

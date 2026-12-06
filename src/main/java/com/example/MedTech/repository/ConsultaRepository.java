@@ -30,6 +30,8 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
     @Query("SELECT c FROM Consulta c JOIN FETCH c.profissional")
     List<Consulta> findAllComProfissional();
 
+    boolean existsByPacienteId(Long pacienteId);
+
     boolean existsByProfissionalId(Long profissionalId);
 
     /** Consultas do profissional no dia (qualquer situação); o serviço decide quais ocupam a agenda. */

@@ -35,14 +35,6 @@ public class ConsultaController {
         this.consultaService = consultaService;
     }
 
-    /**
-     * Lista consultas. Todos os parâmetros são opcionais e se combinam: filtros
-     * {@code status}, {@code tipo}, {@code pacienteId}, {@code profissionalId},
-     * {@code prioridade} e período {@code de}/{@code ate} (AAAA-MM-DD, inclusivos);
-     * ordenação {@code ordenarPor} (DATA_HORA, PRIORIDADE, PACIENTE, PROFISSIONAL,
-     * STATUS) com {@code inverter=true} para a ordem contrária. Sem {@code ordenarPor},
-     * emergências saem na ordem da fila (prioridade mais alta, depois a mais antiga).
-     */
     @GetMapping
     public List<ConsultaResponse> listar(@RequestParam(required = false) StatusConsulta status,
             @RequestParam(required = false) TipoConsulta tipo,
@@ -64,7 +56,6 @@ public class ConsultaController {
                 ordem);
     }
 
-    /** Consultas realizadas (concluídas) no período; {@code de}/{@code ate} opcionais e inclusivos. */
     @GetMapping("/indicadores/realizadas")
     public ConsultasRealizadasResponse realizadas(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,

@@ -11,6 +11,8 @@
     <link rel="stylesheet" th:href="@{/css/gestao.css}">
     <link rel="stylesheet" th:href="@{/css/indicadores.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -24,7 +26,6 @@
             <p>Quantidade de atendimentos por modalidade e por profissional</p>
         </header>
 
-        <!-- FILTROS -->
         <section class="caixa">
             <h2>Filtros</h2>
 
@@ -59,13 +60,15 @@
             <p id="mensagem" class="mensagem"></p>
         </section>
 
-        <!-- POR MODALIDADE -->
+        <section class="caixa">
+            <h2>Consultas realizadas no período</h2>
+            <div id="cartoesConsultasRealizadas" class="cartoes"></div>
+        </section>
         <section class="caixa">
             <h2>Atendimentos por modalidade</h2>
             <div id="cartoesModalidade" class="cartoes"></div>
         </section>
 
-        <!-- POR PROFISSIONAL -->
         <section class="caixa">
             <h2>Atendimentos por profissional</h2>
             <div id="listaProfissionais"></div>
@@ -156,11 +159,20 @@
 
             try {
                 const q = consulta();
-                const [modalidades, profissionais] = await Promise.all([
+                const periodo = new URLSearchParams(q);
+                periodo.delete("apenasConcluidos");
+                const [modalidades, profissionais, realizadas] = await Promise.all([
                     api(`${BASE}/atendimentos-por-modalidade${q}`),
-                    api(`${BASE}/atendimentos-por-profissional${q}`)
+                    api(`${BASE}/atendimentos-por-profissional${q}`),
+                    api("/consultas/indicadores/realizadas?" + periodo.toString())
                 ]);
 
+                document.getElementById("cartoesConsultasRealizadas").replaceChildren(
+                    ...[["Total", realizadas.total], ...Object.entries(realizadas.porTipo).map(([tipo, total]) => [rotulo(tipo), total])]
+                        .map(([titulo, total]) => el("div", { class: "cartao" },
+                            el("span", { class: "cartao-titulo" }, titulo),
+                            el("span", { class: "cartao-valor" }, total)))
+                );
                 desenharModalidades(modalidades);
                 desenharProfissionais(profissionais);
                 mostrarMensagem(mensagem, "", "");

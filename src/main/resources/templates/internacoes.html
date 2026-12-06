@@ -10,6 +10,8 @@
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
     <link rel="stylesheet" th:href="@{/css/gestao.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -23,7 +25,6 @@
             <p>Registro de entrada, previsão de alta e alta dos pacientes</p>
         </header>
 
-        <!-- REGISTRAR ENTRADA -->
         <section class="caixa">
             <h2>Registrar internação</h2>
 
@@ -67,10 +68,8 @@
             <p id="mensagemForm" class="mensagem"></p>
         </section>
 
-        <!-- AÇÃO (previsão de alta / alta) -->
         <section class="caixa oculto" id="painelAcao"></section>
 
-        <!-- LISTA -->
         <section class="caixa">
 
             <div class="topo-caixa">
@@ -95,8 +94,6 @@
         const msgLista = document.getElementById("mensagemLista");
         const soAtivas = document.getElementById("soAtivas");
 
-        // ---------- LISTAS DE SELEÇÃO ----------
-
         function preencherSelect(id, itens, textoPadrao, textoVazio) {
             const select = document.getElementById(id);
 
@@ -120,7 +117,6 @@
                     api("/internacoes/ativas")
                 ]);
 
-                // Paciente já internado não aparece para nova internação.
                 const internados = new Set(ativas.map(i => i.pacienteId));
 
                 preencherSelect("pacienteId",
@@ -143,8 +139,6 @@
                 mostrarMensagem(msgForm, erro.message, "erro");
             }
         }
-
-        // ---------- LISTA ----------
 
         async function carregar() {
             try {
@@ -177,8 +171,6 @@
             );
         }
 
-        // ---------- REGISTRAR ----------
-
         form.addEventListener("submit", async (evento) => {
             evento.preventDefault();
 
@@ -205,8 +197,6 @@
                 mostrarMensagem(msgForm, erro.message, "erro");
             }
         });
-
-        // ---------- PREVISÃO DE ALTA E ALTA ----------
 
         function pedirPrevisao(i) {
             abrirPainel({

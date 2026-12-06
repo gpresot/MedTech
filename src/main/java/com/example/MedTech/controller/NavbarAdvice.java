@@ -5,12 +5,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-/**
- * Informa à navbar quem está vendo a página:
- * - logado: visitantes só veem "Início" e "Entrar";
- * - ehPaciente: paciente só vê "Início" e "Meu perfil";
- * - perfilUrl: cada tipo de usuário vai para o seu perfil.
- */
 @ControllerAdvice
 public class NavbarAdvice {
 

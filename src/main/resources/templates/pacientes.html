@@ -10,6 +10,8 @@
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
     <link rel="stylesheet" th:href="@{/css/gestao.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -23,7 +25,6 @@
             <p>Cadastro de pacientes e consulta do histórico médico</p>
         </header>
 
-        <!-- FORMULÁRIO (cadastro e edição) -->
         <section class="caixa">
             <h2 id="tituloForm">Cadastrar paciente</h2>
 
@@ -69,14 +70,12 @@
             <p id="mensagemForm" class="mensagem"></p>
         </section>
 
-        <!-- LISTA -->
         <section class="caixa">
             <h2>Pacientes cadastrados</h2>
             <p id="mensagemLista" class="mensagem"></p>
             <div id="listaPacientes"></div>
         </section>
 
-        <!-- HISTÓRICO MÉDICO -->
         <section class="caixa oculto" id="caixaHistorico">
 
             <div class="topo-caixa">
@@ -124,8 +123,6 @@
         let pacientes = [];
         let pacienteDoHistorico = null;
 
-        // ---------- LISTA ----------
-
         async function carregar() {
             try {
                 pacientes = await api("/pacientes");
@@ -154,8 +151,6 @@
                 ])
             );
         }
-
-        // ---------- CADASTRO / EDIÇÃO ----------
 
         function editar(p) {
             document.getElementById("id").value = p.id;
@@ -231,8 +226,6 @@
                 mostrarMensagem(msgLista, erro.message, "erro");
             }
         }
-
-        // ---------- HISTÓRICO MÉDICO ----------
 
         async function abrirHistorico(p) {
             pacienteDoHistorico = p.id;

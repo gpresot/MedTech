@@ -15,11 +15,6 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
-            .csrf(csrf -> csrf
-                .ignoringRequestMatchers(
-                    "/profissionais/**", "/pacientes/**", "/internacoes/**",
-                    "/quartos/**", "/procedimentos/**", "/consultas/**"))
-
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/login", "/home", "/register", "/register/**",
@@ -28,7 +23,7 @@ public class SecurityConfig {
 
                 // Páginas e APIs de gestão: só profissionais (dados clínicos).
                 .requestMatchers("/profissionais/**", "/pacientes/**", "/quartos/**",
-                    "/internacoes/**", "/procedimentos/**", "/consultas/**").hasRole("DOUTOR")
+                    "/internacoes/**", "/procedimentos/**", "/consultas/**", "/salas-cirurgicas/**").hasRole("DOUTOR")
 
                 .requestMatchers("/perfil/paciente", "/perfil/paciente/**").hasRole("PACIENTE")
                 .requestMatchers("/perfil/doutor").hasRole("DOUTOR")

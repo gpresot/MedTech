@@ -71,8 +71,7 @@ public class ProfissionalService {
             throw new RegraNegocioException("Já existe um profissional com este CPF.");
         }
 
-        // O papel de quem faz login (DOUTOR/PACIENTE) é decidido pelo e-mail:
-        // um e-mail já usado por um paciente ou por uma conta viraria DOUTOR.
+        // Impede vincular um profissional a uma conta ou perfil de outra pessoa.
         String email = profissional.getEmail().trim().toLowerCase();
         if (profissionalRepository.existsByEmail(email)
                 || pacienteRepository.existsByEmail(email)
@@ -84,7 +83,6 @@ public class ProfissionalService {
         return profissionalRepository.save(profissional);
     }
 
-    /** Atualiza os dados comuns; a categoria do profissional não pode ser trocada. */
     public Profissional atualizar(Long id, ProfissionalDTO dto) {
         Profissional profissional = profissionalRepository.findById(id)
                 .map(p -> (Profissional) Hibernate.unproxy(p))
@@ -95,6 +93,10 @@ public class ProfissionalService {
         }
 
         String email = dto.getEmail().trim().toLowerCase();
+        if (!email.equalsIgnoreCase(profissional.getEmail())
+                && usuarioRepository.existsByEmail(profissional.getEmail())) {
+            throw new RegraNegocioException("Não é permitido alterar o e-mail de uma conta de acesso.");
+        }
         if (profissionalRepository.existsByCpfAndIdNot(dto.getCpf(), id)) {
             throw new RegraNegocioException("Já existe outro profissional com este CPF.");
         }
@@ -121,10 +123,6 @@ public class ProfissionalService {
         return profissional;
     }
 
-    /**
-     * Usado pela página de perfil: o doutor altera só nome e telefone.
-     * E-mail (login), CPF, CRM e especialidade ficam como estão.
-     */
     public Profissional atualizarContatoPorEmail(String email, String nome, String telefone) {
         Profissional profissional = profissionalRepository.findByEmail(email.trim().toLowerCase())
                 .map(p -> (Profissional) Hibernate.unproxy(p))
@@ -153,10 +151,13 @@ public class ProfissionalService {
             throw new RegraNegocioException(
                     "O profissional possui consultas, internações ou procedimentos registrados e não pode ser excluído.");
         }
-        profissionalRepository.deleteById(id);
+        Profissional profissional = profissionalRepository.findById(id).orElseThrow();
+        if (usuarioRepository.existsByEmail(profissional.getEmail())) {
+            throw new RegraNegocioException("Não é possível excluir um profissional com conta de acesso.");
+        }
+        profissionalRepository.delete(profissional);
     }
 
-    /** Procedimentos do cirurgião (data, paciente e descrição); filtro opcional por situação. */
     @Transactional(readOnly = true)
     public List<ProcedimentoResponse> listarProcedimentosDoCirurgiao(Long id, StatusProcedimento status) {
         Object profissional = profissionalRepository.findById(id)

@@ -10,6 +10,8 @@
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
     <link rel="stylesheet" th:href="@{/css/gestao.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -23,6 +25,16 @@
             <p>Agendamento e acompanhamento de procedimentos cirúrgicos</p>
         </header>
 
+        <section class="caixa">
+            <h2>Cadastrar sala cirúrgica</h2>
+            <form id="formSala" class="form-grid">
+                <div class="campo"><label for="nomeSala">Nome ou identificação</label>
+                    <input type="text" id="nomeSala" maxlength="100" required placeholder="Ex.: Sala 01"></div>
+                <div class="campo campo-acoes"><button class="botao" type="submit">Cadastrar sala</button></div>
+            </form>
+            <p id="mensagemSala" class="mensagem" role="status"></p>
+            <div id="listaSalas"></div>
+        </section>
         <!-- AGENDAR -->
         <section class="caixa">
             <h2>Agendar cirurgia</h2>
@@ -76,16 +88,15 @@
 
             <p class="mensagem" style="color:#526477">
                 Regras: só cirurgiões, paciente com internação ativa, data futura, e sem outra cirurgia
-                do cirurgião ou do paciente em um intervalo de 2 horas. As observações pré-operatórias
+                ou consulta que coincida com o horário reservado do profissional ou paciente;
+                a sala precisa estar livre durante as 2 horas reservadas. As observações pré-operatórias
                 são obrigatórias para iniciar qualquer cirurgia, inclusive de emergência.
             </p>
             <p id="mensagemForm" class="mensagem"></p>
         </section>
 
-        <!-- AÇÃO (pré-operatório / conclusão) -->
         <section class="caixa oculto" id="painelAcao"></section>
 
-        <!-- LISTA -->
         <section class="caixa">
 
             <div class="topo-caixa">
@@ -111,8 +122,6 @@
         const soAtivos = document.getElementById("soAtivos");
 
         let procedimentos = [];
-
-        // ---------- LISTAS DE SELEÇÃO ----------
 
         function preencherSelect(id, itens, textoPadrao, textoVazio) {
             const select = document.getElementById(id);
@@ -144,6 +153,8 @@
                     cirurgioes.map(c => ({ valor: c.id, texto: `${c.nome} (CRM ${c.crm})` })),
                     "Selecione o cirurgião", "Nenhum cirurgião cadastrado");
 
+                desenharLista(document.getElementById("listaSalas"), "Nenhuma sala cadastrada.",
+                    ["Sala cirúrgica"], salas.map(s => [s.nome]));
                 preencherSelect("salaCirurgicaId",
                     salas.map(s => ({ valor: s.id, texto: s.nome })),
                     "Selecione a sala", "Nenhuma sala cirúrgica cadastrada");
@@ -152,8 +163,6 @@
                 mostrarMensagem(msgForm, erro.message, "erro");
             }
         }
-
-        // ---------- LISTA ----------
 
         async function carregar() {
             try {
@@ -175,7 +184,6 @@
             return selo(rotulo(tipo), tipos[tipo]);
         }
 
-        // Início e fim efetivos, registrados pelo sistema ao iniciar/concluir.
         function realizacao(p) {
             if (!p.dataHoraInicioEfetivo) {
                 return "—";
@@ -234,8 +242,6 @@
             );
         }
 
-        // ---------- AGENDAR ----------
-
         form.addEventListener("submit", async (evento) => {
             evento.preventDefault();
 
@@ -263,8 +269,6 @@
                 mostrarMensagem(msgForm, erro.message, "erro");
             }
         });
-
-        // ---------- ANDAMENTO DA CIRURGIA ----------
 
         function pedirPreOperatorio(p) {
             abrirPainel({
@@ -329,6 +333,19 @@
 
         soAtivos.addEventListener("change", desenhar);
 
+        document.getElementById("formSala").addEventListener("submit", async evento => {
+            evento.preventDefault();
+            const mensagem = document.getElementById("mensagemSala");
+            const campo = document.getElementById("nomeSala");
+            try {
+                await api("/salas-cirurgicas", { method: "POST", body: { nome: campo.value.trim() } });
+                campo.value = "";
+                await carregarOpcoes();
+                mostrarMensagem(mensagem, "Sala cadastrada com sucesso!", "sucesso");
+            } catch (erro) {
+                mostrarMensagem(mensagem, erro.message, "erro");
+            }
+        });
         carregarOpcoes();
         carregar();
     </script>

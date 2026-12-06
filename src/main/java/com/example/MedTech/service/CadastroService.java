@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.MedTech.enums.Especialidade;
+import com.example.MedTech.enums.TipoUsuario;
 import com.example.MedTech.model.MedicoEspecialista;
 import com.example.MedTech.model.Paciente;
 import com.example.MedTech.model.Usuario;
@@ -47,8 +48,6 @@ public class CadastroService {
         String emailNormalizado = email.trim().toLowerCase();
         crm = crm.trim();
 
-        // O papel (DOUTOR/PACIENTE) é decidido pelo e-mail, então ele não pode
-        // existir nos dois cadastros ao mesmo tempo.
         if (usuarioRepository.existsByEmail(emailNormalizado)
                 || profissionalRepository.existsByEmail(emailNormalizado)
                 || pacienteRepository.existsByEmail(emailNormalizado)) {
@@ -76,7 +75,6 @@ public class CadastroService {
                     "Especialidade inválida.");
         }
 
-        // Cria o profissional
         MedicoEspecialista medico = new MedicoEspecialista();
 
         medico.setNome(nome.trim());
@@ -86,20 +84,14 @@ public class CadastroService {
         medico.setCrm(crm);
         medico.setEspecialidade(especialidadeEnum);
 
-        // Cria a conta de acesso
         Usuario usuario = new Usuario(
                 emailNormalizado,
-                passwordEncoder.encode(senha));
+                passwordEncoder.encode(senha), TipoUsuario.DOUTOR);
 
-        // Salva os dois registros no banco
         profissionalRepository.save(medico);
         usuarioRepository.save(usuario);
     }
 
-    /**
-     * Cria o Paciente (com o HistoricoMedico) e a conta de acesso na mesma
-     * transação: se um dos dois falhar, nenhum é salvo.
-     */
     @Transactional
     public void cadastrarPaciente(
             String nome,
@@ -130,7 +122,7 @@ public class CadastroService {
 
         Usuario usuario = new Usuario(
                 emailNormalizado,
-                passwordEncoder.encode(senha));
+                passwordEncoder.encode(senha), TipoUsuario.PACIENTE);
 
         pacienteRepository.save(paciente);
         usuarioRepository.save(usuario);

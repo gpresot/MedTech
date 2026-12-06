@@ -14,9 +14,12 @@ public abstract class Profissional {
     private Long id;
 
     private String nome;
+    @Column(unique = true)
     private String cpf;
+    @Column(unique = true)
     private String email;
     private String telefone;
+    @Column(unique = true)
     private String crm;
 
     public Profissional() {

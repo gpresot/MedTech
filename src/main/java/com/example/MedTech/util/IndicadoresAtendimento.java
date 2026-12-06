@@ -24,17 +24,11 @@ import com.example.MedTech.model.Atendimento;
 import com.example.MedTech.model.Consulta;
 import com.example.MedTech.model.Profissional;
 
-/**
- * Cálculo dos indicadores de atendimento. Não acessa banco: recebe a lista de
- * atendimentos (consultas e cirurgias juntas, via {@link Atendimento}) e
- * processa com {@link Function}, {@link Predicate} e
- * {@link Collectors#groupingBy}. Por isso é testável sem Spring.
- */
+
 public final class IndicadoresAtendimento {
 
         public static final String CIRURGIA = "CIRURGIA";
 
-        /** Todas as modalidades, na ordem em que aparecem nas respostas. */
         public static final List<String> MODALIDADES = Stream.concat(
                         Arrays.stream(TipoConsulta.values()).map(Enum::name),
                         Stream.of(CIRURGIA)).toList();
@@ -43,15 +37,11 @@ public final class IndicadoresAtendimento {
 
         private static final Set<String> CONCLUIDOS = Set.of("CONCLUIDA", "CONCLUIDO");
 
-        // ---------- Function: como agrupar ----------
-
-        /** Modalidade do atendimento: tipo da consulta ou CIRURGIA. */
         public static final Function<Atendimento, String> MODALIDADE = atendimento -> Hibernate
                         .unproxy(atendimento) instanceof Consulta consulta
                                         ? consulta.getTipo().name()
                                         : CIRURGIA;
 
-        /** Quem responde pelo atendimento (chave do agrupamento por profissional). */
         public static final Function<Atendimento, ChaveProfissional> PROFISSIONAL = atendimento -> {
                 Profissional profissional = (Profissional) Hibernate.unproxy(atendimento.getProfissional());
                 return new ChaveProfissional(
@@ -63,23 +53,12 @@ public final class IndicadoresAtendimento {
         public record ChaveProfissional(Long id, String nome, String tipo) {
         }
 
-        // ---------- Predicate: o que entra na contagem ----------
-
-        /**
-         * Atendimento que de fato aconteceu ou ainda vai acontecer (não cancelado, nem
-         * falta).
-         */
         public static final Predicate<Atendimento> REALIZAVEL = atendimento -> !NAO_REALIZADOS
                         .contains(atendimento.getSituacao());
 
         public static final Predicate<Atendimento> CONCLUIDO = atendimento -> CONCLUIDOS
                         .contains(atendimento.getSituacao());
 
-        /**
-         * Monta o filtro: por padrão ignora cancelados e faltas; com
-         * {@code apenasConcluidos} conta só os concluídos; {@code de}/{@code ate}
-         * (inclusivos, podem ser nulos) limitam o período.
-         */
         public static Predicate<Atendimento> filtro(
                         LocalDate de,
                         LocalDate ate,
@@ -113,12 +92,6 @@ public final class IndicadoresAtendimento {
                 return filtro;
         }
 
-        // ---------- Indicadores ----------
-
-        /**
-         * Atendimentos por profissional (mais atendimentos primeiro), com o detalhe por
-         * modalidade.
-         */
         public static List<AtendimentosPorProfissionalResponse> porProfissional(
                         Collection<? extends Atendimento> atendimentos, Predicate<Atendimento> filtro) {
 
@@ -142,7 +115,6 @@ public final class IndicadoresAtendimento {
                                 .toList();
         }
 
-        /** Atendimentos por modalidade; todas as modalidades aparecem, mesmo com 0. */
         public static List<AtendimentosPorModalidadeResponse> porModalidade(
                         Collection<? extends Atendimento> atendimentos, Predicate<Atendimento> filtro) {
 
@@ -156,10 +128,6 @@ public final class IndicadoresAtendimento {
                                 .toList();
         }
 
-        /**
-         * Resposta para um profissional que ainda não tem nenhum atendimento no
-         * período.
-         */
         public static AtendimentosPorProfissionalResponse semAtendimentos(Profissional profissional) {
                 Profissional real = (Profissional) Hibernate.unproxy(profissional);
                 return new AtendimentosPorProfissionalResponse(
@@ -167,10 +135,6 @@ public final class IndicadoresAtendimento {
                                 0L, completarModalidades(Map.of()));
         }
 
-        /**
-         * Devolve as quatro modalidades, na ordem fixa, com 0 onde não houve
-         * atendimento.
-         */
         private static Map<String, Long> completarModalidades(Map<String, Long> contagem) {
                 return MODALIDADES.stream().collect(Collectors.toMap(
                                 modalidade -> modalidade,

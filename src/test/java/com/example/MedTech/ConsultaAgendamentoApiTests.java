@@ -30,6 +30,7 @@ import com.example.MedTech.repository.ProfissionalRepository;
 import com.example.MedTech.service.ConsultaService;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -99,7 +100,7 @@ class ConsultaAgendamentoApiTests {
                 () -> consultaService.agendar(rotina(maria, outroClinico, LocalTime.of(14, 0))));
         assertTrue(erro.getMessage().contains("paciente"));
 
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json(maria, outroClinico, "14:00:00", "ROTINA")))
                 .andExpect(status().isConflict());
         assertEquals(1, consultaRepository.count());
@@ -147,7 +148,7 @@ class ConsultaAgendamentoApiTests {
         consultaService.agendar(rotina(maria, clinico, LocalTime.of(14, 0)));
         Long id = consultaService.agendar(rotina(maria, outroClinico, LocalTime.of(16, 0))).id();
 
-        mvc.perform(put("/consultas/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/consultas/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json(maria, outroClinico, "14:15:00", "ROTINA")))
                 .andExpect(status().isConflict());
         assertEquals(LocalTime.of(16, 0), consultaRepository.findById(id).orElseThrow().getHorario());
@@ -163,7 +164,7 @@ class ConsultaAgendamentoApiTests {
                 () -> consultaService.agendar(rotina(joao, clinico, LocalTime.of(14, 20))));
         assertTrue(erro.getMessage().contains("profissional"));
 
-        mvc.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json(joao, clinico, "14:00:00", "ROTINA")))
                 .andExpect(status().isConflict());
 

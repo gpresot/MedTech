@@ -25,6 +25,7 @@ import com.example.MedTech.enums.TipoQuarto;
 import com.example.MedTech.model.Quarto;
 import com.example.MedTech.model.SalaCirurgica;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -78,20 +79,20 @@ class InternacaoQuartoCirurgiaApiTests {
                 .andExpect(jsonPath("$.tipo").value("UTI"))
                 .andExpect(jsonPath("$.capacidadeMaxima").value(1));
 
-        mvc.perform(post("/quartos").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/quartos").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"numero\":102,\"andar\":1,\"capacidadeMaxima\":2,\"tipo\":\"UTI\"}"))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/quartos").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/quartos").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"numero\":103,\"andar\":1,\"capacidadeMaxima\":3,\"tipo\":\"APARTAMENTO\"}"))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/quartos").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/quartos").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"numero\":104,\"andar\":1,\"capacidadeMaxima\":7,\"tipo\":\"ENFERMARIA\"}"))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void quartoSemTipoInformadoAssumeEnfermaria() throws Exception {
-        mvc.perform(post("/quartos").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/quartos").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"numero\":102,\"andar\":1,\"capacidadeMaxima\":6}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tipo").value("ENFERMARIA"));
@@ -101,17 +102,17 @@ class InternacaoQuartoCirurgiaApiTests {
     void altaLiberaVagaParaNovaInternacao() throws Exception {
         long primeiraInternacao = registrarInternacao(paciente.getId(), quarto.getId());
 
-        mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/internacoes").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoInternacao(segundoPaciente.getId(), quarto.getId())))
                 .andExpect(status().isConflict());
 
-        mvc.perform(post("/internacoes/{id}/alta", primeiraInternacao)
+        mvc.perform(post("/internacoes/{id}/alta", primeiraInternacao).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"dataAlta\":\"" + LocalDate.now() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ativa").value(false));
 
-        mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/internacoes").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpoInternacao(segundoPaciente.getId(), quarto.getId())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.ativa").value(true));
@@ -125,34 +126,34 @@ class InternacaoQuartoCirurgiaApiTests {
     void cirurgiaRegistraTipoEHorariosEfetivosEExigeObservacaoPreOperatoria() throws Exception {
         long internacaoId = registrarInternacao(paciente.getId(), quarto.getId());
         String cirurgia = "{\"internacaoId\":" + internacaoId
-                + ",\"cirurgiaoId\":" + cirurgiao.getId()
+                + ",\"salaCirurgicaId\":" + sala.getId() + ",\"cirurgiaoId\":" + cirurgiao.getId()
                 + ",\"descricao\":\"Procedimento teste\",\"tipo\":\"EMERGENCIA\""
                 + ",\"dataHora\":\"" + LocalDateTime.now().plusDays(30) + "\"}";
 
-        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(cirurgia))
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(cirurgia))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tipo").value("EMERGENCIA"))
                 .andExpect(jsonPath("$.dataHoraInicioEfetivo").value(org.hamcrest.Matchers.nullValue()));
 
         long procedimentoId = procedimentoIdPorInternacao(internacaoId);
-        mvc.perform(post("/procedimentos/{id}/concluir", procedimentoId)
+        mvc.perform(post("/procedimentos/{id}/concluir", procedimentoId).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"observacoes\":\"Tentativa prematura\"}"))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/procedimentos/{id}/iniciar", procedimentoId))
+        mvc.perform(post("/procedimentos/{id}/iniciar", procedimentoId).with(csrf()))
                 .andExpect(status().isConflict());
 
-        mvc.perform(put("/procedimentos/{id}/pre-operatorio", procedimentoId)
+        mvc.perform(put("/procedimentos/{id}/pre-operatorio", procedimentoId).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"observacoes\":\"Avaliação pré-operatória realizada\"}"))
                 .andExpect(status().isOk());
 
-        mvc.perform(post("/procedimentos/{id}/iniciar", procedimentoId))
+        mvc.perform(post("/procedimentos/{id}/iniciar", procedimentoId).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("EM_ANDAMENTO"))
                 .andExpect(jsonPath("$.dataHoraInicioEfetivo").exists());
 
-        mvc.perform(post("/procedimentos/{id}/concluir", procedimentoId)
+        mvc.perform(post("/procedimentos/{id}/concluir", procedimentoId).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"observacoes\":\"Pós-operatório registrado\"}"))
                 .andExpect(status().isOk())
@@ -164,11 +165,11 @@ class InternacaoQuartoCirurgiaApiTests {
     void cirurgiaSemTipoInformadoAssumeEletiva() throws Exception {
         long internacaoId = registrarInternacao(paciente.getId(), quarto.getId());
         String corpo = "{\"internacaoId\":" + internacaoId
-                + ",\"cirurgiaoId\":" + cirurgiao.getId()
+                + ",\"salaCirurgicaId\":" + sala.getId() + ",\"cirurgiaoId\":" + cirurgiao.getId()
                 + ",\"descricao\":\"Procedimento eletivo\",\"dataHora\":\""
                 + LocalDateTime.now().plusDays(45) + "\"}";
 
-        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(corpo))
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tipo").value("ELETIVA"));
     }
@@ -177,11 +178,11 @@ class InternacaoQuartoCirurgiaApiTests {
     void profissionalQueNaoEhCirurgiaoNaoPodeSerResponsavel() throws Exception {
         long internacaoId = registrarInternacao(paciente.getId(), quarto.getId());
         String corpo = "{\"internacaoId\":" + internacaoId
-                + ",\"cirurgiaoId\":" + medico.getId()
+                + ",\"salaCirurgicaId\":" + sala.getId() + ",\"cirurgiaoId\":" + medico.getId()
                 + ",\"descricao\":\"Procedimento teste\",\"dataHora\":\""
                 + LocalDateTime.now().plusDays(30) + "\"}";
 
-        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(corpo))
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isConflict());
     }
 
@@ -189,10 +190,10 @@ class InternacaoQuartoCirurgiaApiTests {
     void cirurgiaoConsultaSeusProcedimentosComDataPacienteEDescricao() throws Exception {
         long internacaoId = registrarInternacao(paciente.getId(), quarto.getId());
         String corpo = "{\"internacaoId\":" + internacaoId
-                + ",\"cirurgiaoId\":" + cirurgiao.getId()
+                + ",\"salaCirurgicaId\":" + sala.getId() + ",\"cirurgiaoId\":" + cirurgiao.getId()
                 + ",\"descricao\":\"Apendicectomia\",\"dataHora\":\""
                 + LocalDateTime.now().plusDays(20) + "\"}";
-        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(corpo))
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isCreated());
 
         mvc.perform(get("/profissionais/{id}/procedimentos", cirurgiao.getId()))
@@ -204,7 +205,7 @@ class InternacaoQuartoCirurgiaApiTests {
         mvc.perform(get("/profissionais/{id}/procedimentos", cirurgiao.getId())
                 .param("status", "CONCLUIDO"))
                 .andExpect(jsonPath("$.length()").value(0));
-        mvc.perform(delete("/profissionais/{id}", cirurgiao.getId()))
+        mvc.perform(delete("/profissionais/{id}", cirurgiao.getId()).with(csrf()))
                 .andExpect(status().isConflict());
     }
 
@@ -219,20 +220,84 @@ class InternacaoQuartoCirurgiaApiTests {
         LocalDateTime horario = LocalDateTime.now().plusDays(60);
 
         String primeira = corpoProcedimento(primeiraInternacao, cirurgiao.getId(), sala.getId(), horario);
-        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(primeira))
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(primeira))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.salaCirurgicaNome").value("Sala 1"));
 
         String conflito = corpoProcedimento(segundaInternacao, segundoCirurgiao.getId(),
                 sala.getId(), horario.plusMinutes(30));
-        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(conflito))
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(conflito))
                 .andExpect(status().isConflict());
 
         String horarioLivre = corpoProcedimento(segundaInternacao, segundoCirurgiao.getId(),
                 segundaSala.getId(), horario);
-        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(horarioLivre))
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(horarioLivre))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.salaCirurgicaNome").value("Sala 2"));
+    }
+
+    @Test
+    void cirurgiaSemSalaEhRejeitada() throws Exception {
+        long id = registrarInternacao(paciente.getId(), quarto.getId());
+        String corpo = "{\"internacaoId\":" + id + ",\"cirurgiaoId\":" + cirurgiao.getId()
+                + ",\"descricao\":\"Teste\",\"dataHora\":\"" + LocalDateTime.now().plusDays(5) + "\"}";
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void consultaNaoPodeSobreporCirurgiaDoPaciente() throws Exception {
+        long id = registrarInternacao(paciente.getId(), quarto.getId());
+        LocalDateTime horario = LocalDate.now().plusDays(5).atTime(14, 0);
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(corpoProcedimento(id, cirurgiao.getId(), sala.getId(), horario)))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(corpoConsulta(horario.plusMinutes(30))))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(corpoConsulta(horario.plusHours(2))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void cirurgiaNaoPodeSobreporConsultaDoPaciente() throws Exception {
+        long id = registrarInternacao(paciente.getId(), quarto.getId());
+        LocalDateTime horario = LocalDate.now().plusDays(5).atTime(0, 10);
+        mvc.perform(post("/consultas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(corpoConsulta(horario.minusMinutes(20))))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/procedimentos").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(corpoProcedimento(id, cirurgiao.getId(), sala.getId(), horario)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void doutorNaoCadastraSalaSemCsrf() throws Exception {
+        mvc.perform(post("/salas-cirurgicas").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Sala sem token\"}")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "PACIENTE")
+    void pacienteNaoGerenciaSalas() throws Exception {
+        mvc.perform(get("/salas-cirurgicas")).andExpect(status().isForbidden());
+        mvc.perform(post("/salas-cirurgicas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Sala indevida\"}")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void doutorCadastraSalaComCsrf() throws Exception {
+        mvc.perform(post("/salas-cirurgicas").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Sala nova\"}")).andExpect(status().isCreated());
+        mvc.perform(get("/salas-cirurgicas")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    private String corpoConsulta(LocalDateTime horario) {
+        return "{\"pacienteId\":" + paciente.getId() + ",\"profissionalId\":" + medico.getId()
+                + ",\"data\":\"" + horario.toLocalDate() + "\",\"horario\":\"" + horario.toLocalTime()
+                + "\",\"motivo\":\"Teste\",\"tipo\":\"ROTINA\"}";
     }
 
     private String corpoProcedimento(Long internacaoId, Long cirurgiaoId,
@@ -245,7 +310,7 @@ class InternacaoQuartoCirurgiaApiTests {
 
     private long registrarInternacao(Long pacienteId, Long quartoId) throws Exception {
         String json = corpoInternacao(pacienteId, quartoId);
-        String resposta = mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON)
+        String resposta = mvc.perform(post("/internacoes").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return extrairPrimeiroId(resposta);

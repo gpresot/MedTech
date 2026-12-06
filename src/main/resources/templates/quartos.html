@@ -11,6 +11,8 @@
     <link rel="stylesheet" th:href="@{/css/gestao.css}">
     <link rel="stylesheet" th:href="@{/css/indicadores.css}">
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>

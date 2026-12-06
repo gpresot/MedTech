@@ -13,6 +13,8 @@
 
     <link rel="icon" type="image/png" th:href="@{/images/icon.png}">
 
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 
 <body>
@@ -74,8 +76,8 @@
         </form>
     </main>
 
+    <script th:src="@{/js/api.js}"></script>
     <script>
-        // Erros de validação chegam como JSON ({"cpf": "..."}); mostra só as mensagens.
         async function lerErro(resposta) {
             const texto = await resposta.text();
             try {
@@ -83,9 +85,7 @@
                 if (json && typeof json === "object") {
                     return Object.values(json).join(" ");
                 }
-            } catch (e) {
-                // não era JSON: usa o texto como veio
-            }
+            } catch (e) {}
             return texto;
         }
 
@@ -127,6 +127,7 @@
                 const resposta = await fetch("/profissionais", {
                     method: "POST",
                     headers: {
+                        ...csrfHeaders(),
                         "Content-Type": "application/json"
                     },
                     body: JSON.stringify(dados)

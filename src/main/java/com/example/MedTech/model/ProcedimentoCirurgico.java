@@ -57,7 +57,6 @@ public class ProcedimentoCirurgico extends Atendimento {
     public ProcedimentoCirurgico() {
     }
 
-    /** Construtor legado: procedimentos existentes são classificados como eletivos. */
     public ProcedimentoCirurgico(Internacao internacao, Cirurgiao cirurgiao,
             String descricao, LocalDateTime dataHora, String observacoesPreOperatorias) {
         this(internacao, cirurgiao, descricao, TipoCirurgia.ELETIVA,

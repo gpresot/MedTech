@@ -7,34 +7,29 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import com.example.MedTech.model.Usuario;
-import com.example.MedTech.repository.ProfissionalRepository;
 import com.example.MedTech.repository.UsuarioRepository;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UsuarioRepository usuarioRepository;
-    private final ProfissionalRepository profissionalRepository;
 
-    public CustomUserDetailsService(UsuarioRepository usuarioRepository,
-            ProfissionalRepository profissionalRepository) {
+    public CustomUserDetailsService(UsuarioRepository usuarioRepository) {
         this.usuarioRepository = usuarioRepository;
-        this.profissionalRepository = profissionalRepository;
     }
 
     @Override
     public UserDetails loadUserByUsername(String email)
             throws UsernameNotFoundException {
 
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        Usuario usuario = usuarioRepository.findByEmail(email.trim().toLowerCase(java.util.Locale.ROOT))
                 .orElseThrow(() -> new UsernameNotFoundException(
-                        "Usuário não encontrado: " + email));
+                        "Usuário não encontrado"));
 
-        // Sem coluna de tipo: quem tem cadastro de profissional é DOUTOR,
-        // todos os demais usuários são PACIENTE.
-        String papel = profissionalRepository.findByEmail(email).isPresent()
-                ? "DOUTOR"
-                : "PACIENTE";
+        if (usuario.getTipoUsuario() == null) {
+            throw new UsernameNotFoundException("Conta ainda não habilitada.");
+        }
+        String papel = usuario.getTipoUsuario().name();
 
         return User.withUsername(usuario.getEmail())
                 .password(usuario.getSenha())

@@ -17,7 +17,6 @@ import com.example.MedTech.repository.ProcedimentoCirurgicoRepository;
 import com.example.MedTech.repository.ProfissionalRepository;
 import com.example.MedTech.util.IndicadoresAtendimento;
 
-/** Busca consultas e cirurgias e entrega os indicadores de atendimento. */
 @Service
 @Transactional(readOnly = true)
 public class IndicadoresProfissionalService {
@@ -49,7 +48,6 @@ public class IndicadoresProfissionalService {
 
         Predicate<Atendimento> filtro = IndicadoresAtendimento.filtro(de, ate, apenasConcluidos);
 
-        // Profissional sem atendimentos não aparece no agrupamento: devolve zerado.
         return IndicadoresAtendimento.porProfissional(todosOsAtendimentos(), filtro).stream()
                 .filter(r -> r.profissionalId().equals(profissionalId))
                 .findFirst()
@@ -63,7 +61,6 @@ public class IndicadoresProfissionalService {
                 todosOsAtendimentos(), IndicadoresAtendimento.filtro(de, ate, apenasConcluidos));
     }
 
-    /** Consultas e cirurgias numa só lista: as duas são {@link Atendimento}. */
     private List<Atendimento> todosOsAtendimentos() {
         List<Atendimento> todos = new ArrayList<>(consultaRepository.findAllComProfissional());
         todos.addAll(procedimentoRepository.findAllComCirurgiao());

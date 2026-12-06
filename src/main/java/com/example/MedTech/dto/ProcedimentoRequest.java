@@ -13,7 +13,7 @@ public record ProcedimentoRequest(
         @NotNull(message = "A data e hora são obrigatórias.") LocalDateTime dataHora,
         String observacoesPreOperatorias,
         TipoCirurgia tipo,
-        Long salaCirurgicaId) {
+        @NotNull(message = "A sala cirúrgica é obrigatória.") Long salaCirurgicaId) {
 
     public ProcedimentoRequest(Long internacaoId, Long cirurgiaoId, String descricao,
             LocalDateTime dataHora, String observacoesPreOperatorias, TipoCirurgia tipo) {

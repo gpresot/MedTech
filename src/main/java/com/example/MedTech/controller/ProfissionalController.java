@@ -56,14 +56,12 @@ public class ProfissionalController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Médicos especialistas disponíveis em uma área de atuação. */
     @GetMapping("/especialidade/{especialidade}")
     public List<ProfissionalResponse> buscarPorEspecialidade(@PathVariable Especialidade especialidade) {
         return profissionalService.buscarPorEspecialidade(especialidade).stream()
                 .map(ProfissionalResponse::de).toList();
     }
 
-    /** Procedimentos realizados/agendados de um cirurgião (data, paciente e descrição). */
     @GetMapping("/{id}/procedimentos")
     public List<ProcedimentoResponse> procedimentosDoCirurgiao(@PathVariable Long id,
             @RequestParam(required = false) StatusProcedimento status) {

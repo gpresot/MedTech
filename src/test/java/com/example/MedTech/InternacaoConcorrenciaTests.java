@@ -59,6 +59,11 @@ class InternacaoConcorrenciaTests {
     @Autowired
     private PlatformTransactionManager transacoes;
 
+    @Autowired private com.example.MedTech.repository.SalaCirurgicaRepository salaRepository;
+    @Autowired private com.example.MedTech.repository.ProcedimentoCirurgicoRepository procedimentoRepository;
+    @Autowired private com.example.MedTech.service.ProcedimentoCirurgicoService cirurgiaService;
+    @Autowired private com.example.MedTech.service.ConsultaService consultaService;
+
     private Long pacienteId;
     private Long outroPacienteId;
     private Long medicoId;
@@ -116,6 +121,41 @@ class InternacaoConcorrenciaTests {
         assertEquals(1, quartoRepository.findById(outroQuartoId).orElseThrow().getOcupacaoAtual());
         assertFalse(internacaoService.buscar(id).ativa());
         assertTrue(internacaoService.buscar(outraId).ativa());
+    }
+
+    @Test
+    void duasCirurgiasNaoReservamAMesmaSalaSimultaneamente() throws Exception {
+        Long primeira = internacaoService.registrarEntrada(requisicao(pacienteId, quartoId)).id();
+        Long segunda = internacaoService.registrarEntrada(requisicao(outroPacienteId, outroQuartoId)).id();
+        Long cirurgiao1 = profissionalRepository.save(new com.example.MedTech.model.Cirurgiao(
+                "Cirurgião A", "44444444444", "a@teste.com", "31999990004", "CRM444")).getId();
+        Long cirurgiao2 = profissionalRepository.save(new com.example.MedTech.model.Cirurgiao(
+                "Cirurgião B", "55555555555", "b@teste.com", "31999990005", "CRM555")).getId();
+        Long sala = salaRepository.save(new com.example.MedTech.model.SalaCirurgica("Sala teste")).getId();
+        var quando = LocalDate.now().plusDays(3).atTime(14, 0);
+        int sucessos = executarJuntas(
+                () -> cirurgiaService.agendar(new com.example.MedTech.dto.ProcedimentoRequest(
+                        primeira, cirurgiao1, "Cirurgia A", quando, null, null, sala)),
+                () -> cirurgiaService.agendar(new com.example.MedTech.dto.ProcedimentoRequest(
+                        segunda, cirurgiao2, "Cirurgia B", quando, null, null, sala)));
+        assertEquals(1, sucessos);
+        assertEquals(1, procedimentoRepository.count());
+    }
+
+    @Test
+    void consultaECirurgiaSimultaneasDoMesmoPacienteNaoPassamJuntas() throws Exception {
+        Long internacao = internacaoService.registrarEntrada(requisicao(pacienteId, quartoId)).id();
+        Long cirurgiao = profissionalRepository.save(new com.example.MedTech.model.Cirurgiao(
+                "Cirurgião A", "44444444444", "a@teste.com", "31999990004", "CRM444")).getId();
+        Long sala = salaRepository.save(new com.example.MedTech.model.SalaCirurgica("Sala teste")).getId();
+        var quando = LocalDate.now().plusDays(3).atTime(14, 0);
+        int sucessos = executarJuntas(
+                () -> cirurgiaService.agendar(new com.example.MedTech.dto.ProcedimentoRequest(
+                        internacao, cirurgiao, "Cirurgia", quando, null, null, sala)),
+                () -> consultaService.agendar(new com.example.MedTech.dto.ConsultaRequest(
+                        pacienteId, medicoId, quando.toLocalDate(), quando.toLocalTime(),
+                        "Consulta", null, com.example.MedTech.enums.TipoConsulta.ROTINA, null, null)));
+        assertEquals(1, sucessos);
     }
 
     private InternacaoRequest requisicao(Long paciente, Long quarto) {

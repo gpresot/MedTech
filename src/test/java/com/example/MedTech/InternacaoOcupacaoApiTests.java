@@ -26,6 +26,7 @@ import com.example.MedTech.service.InternacaoService;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -84,7 +85,7 @@ class InternacaoOcupacaoApiTests {
     void quartoSemVagasRetorna409ComExcecaoPersonalizada() throws Exception {
         internacaoService.registrarEntrada(requisicao(paciente, quarto));
 
-        mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/internacoes").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo(outroPaciente, quarto)))
                 .andExpect(status().isConflict())
                 .andExpect(content().string("O quarto 101 não possui vaga disponível."))
@@ -98,7 +99,7 @@ class InternacaoOcupacaoApiTests {
     void impedirPacienteEmDoisQuartosAoMesmoTempo() throws Exception {
         internacaoService.registrarEntrada(requisicao(paciente, quarto));
 
-        mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/internacoes").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo(paciente, outroQuarto)))
                 .andExpect(status().isConflict());
 
@@ -131,7 +132,7 @@ class InternacaoOcupacaoApiTests {
         internacaoService.registrarEntrada(requisicao(outroPaciente, outroQuarto));
         internacaoService.registrarAlta(id, alta);
 
-        mvc.perform(post("/internacoes/{id}/alta", id))
+        mvc.perform(post("/internacoes/{id}/alta", id).with(csrf()))
                 .andExpect(status().isConflict());
 
         assertEquals(1, outroQuarto.getOcupacaoAtual());
@@ -141,7 +142,7 @@ class InternacaoOcupacaoApiTests {
     void altaAnteriorAEntradaNaoAlteraOcupacao() throws Exception {
         Long id = internacaoService.registrarEntrada(requisicao(paciente, quarto)).id();
 
-        mvc.perform(post("/internacoes/{id}/alta", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/internacoes/{id}/alta", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"dataAlta\":\"2026-11-30\"}"))
                 .andExpect(status().isConflict());
 

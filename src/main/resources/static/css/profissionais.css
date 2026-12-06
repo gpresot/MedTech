@@ -1,8 +1,3 @@
-
-/* ========================================
-   CONFIGURAÇÕES GERAIS
-======================================== */
-
 * {
     margin: 0;
     padding: 0;
@@ -15,19 +10,11 @@ body {
     color: #00334F;
 }
 
-/* ========================================
-   CONTEÚDO PRINCIPAL
-======================================== */
-
 .container {
     width: 90%;
     max-width: 1400px;
     margin: 40px auto;
 }
-
-/* ========================================
-   CABEÇALHO
-======================================== */
 
 .cabecalho {
     margin-bottom: 30px;
@@ -43,10 +30,6 @@ body {
     color: #526477;
     font-size: 16px;
 }
-
-/* ========================================
-   AÇÕES
-======================================== */
 
 .acoes {
     display: flex;
@@ -72,10 +55,6 @@ body {
     background-color: #00334F;
 }
 
-/* ========================================
-   LISTA DE PROFISSIONAIS
-======================================== */
-
 .lista-profissionais {
     background-color: #FFFFFF;
     padding: 25px;
@@ -89,16 +68,10 @@ body {
     margin-bottom: 20px;
 }
 
-/* Mensagem quando não existem profissionais */
-
 .lista-profissionais > div > p {
     color: #526477;
     padding: 20px 0;
 }
-
-/* ========================================
-   TABELA
-======================================== */
 
 .tabela-container {
     width: 100%;
@@ -139,10 +112,6 @@ tbody tr:last-child td {
     border-bottom: none;
 }
 
-/* ========================================
-   BOTÃO EXCLUIR
-======================================== */
-
 .botao-excluir {
     display: inline-block;
     background-color: #DC3545;
@@ -160,17 +129,11 @@ tbody tr:last-child td {
     background-color: #B02A37;
 }
 
-/* Espaçamento entre os botões de ação */
-
 td .botao {
     margin-right: 5px;
     padding: 9px 13px;
     font-size: 13px;
 }
-
-/* ========================================
-   RESPONSIVIDADE
-======================================== */
 
 @media (max-width: 768px) {
 

@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.datasource.password=",
     "spring.jpa.hibernate.ddl-auto=create-drop",
     "spring.jpa.show-sql=false",
+    "app.codigo-convite-doutor=convite-teste",
     "logging.level.org.springframework.security=WARN"
 })
 @Transactional
@@ -76,6 +77,8 @@ class CadastroPerfilTests {
 
         assertTrue(pacienteRepository.existsByCpf("12345678909"));
         assertTrue(usuarioRepository.existsByEmail("maria@teste.com"));
+        assertEquals(com.example.MedTech.enums.TipoUsuario.PACIENTE,
+                usuarioRepository.findByEmail("maria@teste.com").orElseThrow().getTipoUsuario());
     }
 
     @Test
@@ -109,7 +112,7 @@ class CadastroPerfilTests {
 
     @Test
     void cadastraDoutorAceitandoMascara() throws Exception {
-        mvc.perform(post("/register/doutor").with(csrf())
+        mvc.perform(post("/register/doutor").with(csrf()).param("codigoConvite", "convite-teste")
                 .param("nome", "Dra. Ana")
                 .param("cpf", "111.222.333-44")
                 .param("especialidade", "CARDIOLOGIA")
@@ -123,6 +126,19 @@ class CadastroPerfilTests {
         assertEquals("11122233344", salvo.getCpf());
         assertEquals("31988887777", salvo.getTelefone());
         assertTrue(usuarioRepository.existsByEmail("ana@teste.com"));
+        assertEquals(com.example.MedTech.enums.TipoUsuario.DOUTOR,
+                usuarioRepository.findByEmail("ana@teste.com").orElseThrow().getTipoUsuario());
+    }
+
+    @Test
+    void conviteInvalidoNaoCriaContaDeDoutor() throws Exception {
+        mvc.perform(post("/register/doutor").with(csrf())
+                .param("nome", "Dra. Ana").param("cpf", "11122233344")
+                .param("especialidade", "CARDIOLOGIA").param("registroProfissional", "CRM999")
+                .param("telefone", "31988887777").param("email", "ana@teste.com")
+                .param("senha", "senha1234").param("codigoConvite", "incorreto"))
+                .andExpect(redirectedUrl("/register/doutor")).andExpect(flash().attributeExists("registerError"));
+        assertFalse(usuarioRepository.existsByEmail("ana@teste.com"));
     }
 
     @Test
@@ -131,7 +147,7 @@ class CadastroPerfilTests {
                 "beto@teste.com", "31977777777", "CRM777",
                 com.example.MedTech.enums.Especialidade.NEUROLOGIA));
 
-        mvc.perform(post("/register/doutor").with(csrf())
+        mvc.perform(post("/register/doutor").with(csrf()).param("codigoConvite", "convite-teste")
                 .param("nome", "Dra. Ana")
                 .param("cpf", "11122233344")
                 .param("especialidade", "CARDIOLOGIA")

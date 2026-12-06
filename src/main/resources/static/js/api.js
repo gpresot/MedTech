@@ -1,15 +1,11 @@
-/* ==========================================================
-   Funções compartilhadas pelas páginas de gestão do MedTech.
-   Todo texto vindo da API entra na tela com textContent
-   (nunca innerHTML), para não executar HTML de terceiros.
-========================================================== */
+function csrfHeaders() {
+    const token = document.querySelector('meta[name="_csrf"]')?.content;
+    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
+    return token && header ? { [header]: token } : {};
+}
 
-/**
- * Chama a API e devolve o JSON (ou null em respostas 204).
- * Em caso de erro lança Error com a mensagem do servidor.
- */
 async function api(url, opcoes = {}) {
-    const config = { method: opcoes.method || "GET", headers: {} };
+    const config = { method: opcoes.method || "GET", headers: csrfHeaders() };
 
     if (opcoes.body !== undefined) {
         config.headers["Content-Type"] = "application/json";
@@ -24,7 +20,6 @@ async function api(url, opcoes = {}) {
         throw new Error("Erro ao conectar com o servidor.");
     }
 
-    // Sessão expirada: o servidor redireciona para a tela de login.
     if (resposta.redirected && resposta.url.includes("/login")) {
         window.location.href = "/login";
         throw new Error("Sessão expirada. Faça login novamente.");
@@ -51,18 +46,14 @@ async function lerErro(resposta) {
     try {
         const json = JSON.parse(texto);
 
-        // Erros de validação: { campo: "mensagem" }
         if (json && typeof json === "object") {
             return Object.values(json).join(" ");
         }
-    } catch (e) {
-        // Não é JSON: usa o texto puro.
-    }
+    } catch (e) {}
 
     return texto || "Não foi possível concluir a operação.";
 }
 
-/** Cria um elemento: el("td", { class: "x", onclick: fn }, "texto", outroNo). */
 function el(tag, props = {}, ...filhos) {
     const no = document.createElement(tag);
 
@@ -94,7 +85,6 @@ function adicionar(no, filhos) {
     }
 }
 
-/** Monta uma tabela a partir de cabeçalhos e linhas (arrays de células). */
 function tabela(cabecalhos, linhas) {
     return el("div", { class: "tabela-container" },
         el("table", {},
@@ -104,20 +94,16 @@ function tabela(cabecalhos, linhas) {
     );
 }
 
-/** Troca o conteúdo de um elemento por uma tabela ou pela mensagem de lista vazia. */
 function desenharLista(alvo, vazio, cabecalhos, linhas) {
     alvo.replaceChildren(
         linhas.length ? tabela(cabecalhos, linhas) : el("p", { class: "vazio" }, vazio)
     );
 }
 
-/** Mostra uma mensagem de sucesso ou erro em um elemento .mensagem. */
 function mostrarMensagem(alvo, texto, tipo) {
     alvo.textContent = texto;
     alvo.className = "mensagem" + (tipo ? " " + tipo : "");
 }
-
-/* ---------- FORMATAÇÃO ---------- */
 
 function formatarData(iso) {
     return iso ? iso.split("-").reverse().join("/") : "—";
@@ -143,7 +129,6 @@ function formatarCpf(cpf) {
 }
 
 const ROTULOS = {
-    // Status de atendimento
     AGENDADO: "Agendado",
     CONFIRMADO: "Confirmado",
     EM_ANDAMENTO: "Em andamento",
@@ -155,38 +140,27 @@ const ROTULOS = {
     EM_ATENDIMENTO: "Em atendimento",
     CONCLUIDA: "Concluída",
     CANCELADA: "Cancelada",
-
-    // Prioridade de emergência
     BAIXA: "Baixa",
     MODERADA: "Moderada",
     ALTA: "Alta",
     CRITICA: "Crítica",
-
-    // Modalidades de atendimento e categorias de profissional
     ROTINA: "Rotina",
     ESPECIALIZADA: "Especializada",
     CIRURGIA: "Cirurgia",
     CLINICO: "Clínico geral",
     ESPECIALISTA: "Especialista",
     CIRURGIAO: "Cirurgião",
-
-    // Tipo de cirurgia
     ELETIVA: "Eletiva",
     URGENCIA: "Urgência",
     EMERGENCIA: "Emergência",
-
-    // Tipo de quarto
     ENFERMARIA: "Enfermaria",
     APARTAMENTO: "Apartamento",
     UTI: "UTI",
-
-    // Quarto (situação)
     DISPONIVEL: "Disponível",
     OCUPADO: "Lotado",
     MANUTENCAO: "Em manutenção"
 };
 
-/** EM_ANDAMENTO -> "Em andamento" (usa o dicionário; senão formata o texto) */
 function rotulo(enumValor) {
     if (!enumValor) {
         return "—";
@@ -200,7 +174,6 @@ function rotulo(enumValor) {
     return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** Selo colorido de situação. */
 function selo(texto, tipo) {
     return el("span", { class: "status" + (tipo ? " status-" + tipo : "") }, texto);
 }
@@ -216,18 +189,16 @@ function hoje() {
     return `${d.getFullYear()}-${mes}-${dia}`;
 }
 
-/* ---------- PAINEL DE AÇÃO (pede uma data ou um texto) ---------- */
-
-/**
- * Usa a <section id="painelAcao"> da página. Opções:
- * { titulo, rotulo, tipo: "date" | "textarea", valor, confirmar, onConfirmar(valor) }
- */
 function abrirPainel(opcoes) {
     const painel = document.getElementById("painelAcao");
     const msg = el("p", { class: "mensagem" });
     const campo = opcoes.tipo === "textarea"
         ? el("textarea", { id: "painelCampo", required: "required" })
-        : el("input", { id: "painelCampo", type: "date", required: "required" });
+        : opcoes.tipo === "select"
+            ? el("select", { id: "painelCampo", required: "required" },
+                el("option", { value: "" }, "Selecione"),
+                ...(opcoes.opcoes || []).map(v => el("option", { value: v }, rotulo(v))))
+            : el("input", { id: "painelCampo", type: opcoes.tipo || "date", required: "required" });
 
     campo.value = opcoes.valor || "";
 
@@ -243,10 +214,13 @@ function abrirPainel(opcoes) {
         }
 
         try {
+            confirmar.disabled = true;
             await opcoes.onConfirmar(campo.value.trim());
             painel.classList.add("oculto");
         } catch (erro) {
             mostrarMensagem(msg, erro.message, "erro");
+        } finally {
+            confirmar.disabled = false;
         }
     });
 

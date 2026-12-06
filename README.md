@@ -13,6 +13,8 @@ Sistema hospitalar desenvolvido como trabalho prático da disciplina **Programa�
 
 O MedTech gerencia o fluxo de um hospital: cadastro de pacientes e profissionais, histórico médico, controle de quartos, internações e procedimentos cirúrgicos. A modelagem está na pasta [`docs/`](docs): diagrama de classes atualizado (`Diagrama_de_Classes_Sprint_2.pdf`, com o fonte Mermaid em `diagrama-classes-sprint2.mmd`), o resumo da Sprint 2 em [`docs/SPRINT2.md`](docs/SPRINT2.md), o módulo de indicadores e compatibilidade em [`docs/SPRINT3.md`](docs/SPRINT3.md) (diagrama `Diagrama_de_Classes_Sprint_3.pdf`, fonte em `diagrama-classes-sprint3.mmd`) e, em `docs/sprint1/`, o material da Sprint 1.
 
+O diagrama da revisão final está em [diagrama-classes-final.mmd](docs/diagrama-classes-final.mmd).
+
 ## Tecnologias
 
 - Java 25
@@ -20,32 +22,59 @@ O MedTech gerencia o fluxo de um hospital: cadastro de pacientes e profissionais
 - PostgreSQL (Supabase)
 - Maven (wrapper incluso)
 
+## Por que PostgreSQL?
+
+Os dados hospitalares são relacionais: pacientes, profissionais, consultas, internações, quartos,
+salas e procedimentos possuem vínculos que precisam manter integridade referencial.
+O PostgreSQL fornece chaves estrangeiras, restrições de unicidade e transações ACID.
+As travas pessimistas usadas pelo JPA ajudam a serializar reservas concorrentes de agenda,
+salas e leitos, preservando a consistência. O Supabase hospeda o PostgreSQL e facilita
+o compartilhamento de um ambiente de desenvolvimento pela equipe. H2 é utilizado nos testes,
+sem depender do banco de dados remoto; a concorrência em PostgreSQL também deve ser validada
+no ambiente de demonstração.
+
 ## Como executar
 
 1. Tenha o JDK 25 instalado.
-2. Defina as variáveis de ambiente:
+2. Crie ou escolha um banco PostgreSQL de demonstração. Se reutilizar o banco antigo,
+   leia primeiro [Migração de contas](docs/MIGRACAO_CONTAS.md).
+3. Defina as variáveis no terminal do projeto:
 
-   | Variável        | Descrição                              |
-   | --------------- | -------------------------------------- |
-   | `DB_PASSWORD`   | Senha do banco PostgreSQL              |
-   | `CODIGO_CONVITE_DOUTOR` | (opcional) código exigido no cadastro de doutor; vazio = cadastro livre |
-   | `MAIL_USERNAME` | Usuário do e-mail (SMTP)               |
-   | `MAIL_PASSWORD` | Senha do e-mail (SMTP)                 |
-   | `APP_BASE_URL`  | Opcional. Padrão: `http://localhost:8080` |
+   | Variável | Descrição |
+   | --- | --- |
+   | `DB_URL` | URL JDBC PostgreSQL (para Supabase, use os dados do painel Connect e SSL) |
+   | `DB_USERNAME` | Usuário PostgreSQL |
+   | `DB_PASSWORD` | Senha PostgreSQL |
+   | `CODIGO_CONVITE_DOUTOR` | Código secreto de convite. Sem valor, cadastro de doutor desabilitado |
+   | `SESSION_COOKIE_SECURE` | true quando servido exclusivamente por HTTPS |
+   | `DB_DDL_AUTO` | Padrão update (desenvolvimento); use validate após migrações controladas em produção |
 
-3. Rode:
+   Exemplo PowerShell (substitua os valores de exemplo pelos seus, sem publicá-los):
 
-   ```bash
-   ./mvnw spring-boot:run
+   ```powershell
+   $env:DB_URL = "jdbc:postgresql://localhost:5432/medtech"
+   $env:DB_USERNAME = "seu_usuario"
+   $env:DB_PASSWORD = "sua_senha"
+   $env:CODIGO_CONVITE_DOUTOR = "seu_codigo_secreto"
+   .\mvnw.cmd spring-boot:run
    ```
 
-As tabelas são criadas automaticamente (`spring.jpa.hibernate.ddl-auto=update`).
+   No Linux/macOS, exporte as mesmas variáveis e rode `./mvnw spring-boot:run`.
+   Abra http://localhost:8080/home.
+
+4. Para executar testes (H2, sem o Supabase), use `.\mvnw.cmd test` no Windows
+   ou `./mvnw test` em Linux/macOS.
+
+As tabelas são criadas/atualizadas automaticamente em desenvolvimento.
+Não envie arquivos de configuração com credenciais para o Git.
+
+Veja [revisão final e roteiro de apresentação](docs/REVISAO_FINAL.md).
 
 ## Estrutura
 
 ```
 src/main/java/com/example/MedTech
-├── config        # Segurança e usuários
+├── config        # Segurança e configuração
 ├── controller    # APIs REST e controllers das páginas
 ├── dto           # Objetos de requisição e resposta
 ├── enums         # Especialidade, TipoConsulta, StatusConsulta, StatusProcedimento, PrioridadeAtendimento,
@@ -59,7 +88,7 @@ src/main/java/com/example/MedTech
 
 ## Modelo de domínio
 
-`Paciente` (1) ── (1) `HistoricoMedico` · `Paciente` (1) ── (N) `Internacao` · `Quarto` (1) ── (N) `Internacao` · `Profissional` (1) ── (N) `Internacao` · `Internacao` (1) ── (N) `ProcedimentoCirurgico` · `Cirurgiao` (1) ── (N) `ProcedimentoCirurgico`
+`Paciente` (1) ── (1) `HistoricoMedico` · `Paciente` (1) ── (N) `Internacao` · `Quarto` (1) ── (N) `Internacao` · `Profissional` (1) ── (N) `Internacao` · `Internacao` (1) ── (N) `ProcedimentoCirurgico` · `Cirurgiao` (1) ── (N) `ProcedimentoCirurgico` · `SalaCirurgica` (1) ── (N) `ProcedimentoCirurgico`
 
 `Atendimento` é a classe abstrata comum às consultas e aos procedimentos cirúrgicos (id, paciente, profissional, data/hora prevista); cada modalidade implementa sua validação específica. `Consulta` é abstrata, com `ConsultaRotina`, `ConsultaEspecializada` e `AtendimentoEmergencia`. Consultas usam `StatusConsulta` (AGENDADA, CONFIRMADA, EM_ATENDIMENTO, CONCLUIDA, CANCELADA, NAO_COMPARECEU) e cirurgias usam `StatusProcedimento` (AGENDADO, EM_ANDAMENTO, CONCLUIDO, CANCELADO).
 
@@ -83,7 +112,9 @@ Indicadores de atendimento (consultas e cirurgias), só para doutores. Parâmetr
 | GET | `/profissionais/indicadores/pagina` | Tela com os indicadores (menu **Indicadores**) |
 
 ### `/consultas`
-`GET /[?status=&tipo=]` · `GET /{id}` · `GET /paciente/{id}` · `POST /` · `PUT /{id}` · `DELETE /{id}` (cancela) · `POST /{id}/confirmar` · `/iniciar` · `/nao-compareceu` · `/concluir` · `/encaminhar`
+`GET /[?status=&tipo=&pacienteId=&profissionalId=&prioridade=&de=&ate=&ordenarPor=]` · `GET /{id}` · `GET /paciente/{id}` · `POST /` · `PUT /{id}` · `DELETE /{id}` (cancela) · `POST /{id}/confirmar` · `/iniciar` · `/nao-compareceu` · `/concluir` · `/encaminhar`
+
+GET /consultas/indicadores/realizadas[?de=&ate=] conta consultas concluídas no período.
 
 ### `/pacientes`
 | Método | Rota | Descrição |
@@ -92,7 +123,7 @@ Indicadores de atendimento (consultas e cirurgias), só para doutores. Parâmetr
 | GET | `/pacientes/{id}` | Busca por id |
 | POST | `/pacientes` | Cadastra (cria o histórico médico junto) |
 | PUT | `/pacientes/{id}` | Atualiza |
-| DELETE | `/pacientes/{id}` | Exclui (bloqueado se houver internações) |
+| DELETE | `/pacientes/{id}` | Exclui somente se não houver atendimentos, informações no histórico ou conta vinculada |
 | GET | `/pacientes/{id}/historico` | Histórico: informações, internações e procedimentos |
 | POST | `/pacientes/{id}/historico/informacoes` | Adiciona informação relevante |
 
@@ -120,6 +151,9 @@ Indicadores de atendimento (consultas e cirurgias), só para doutores. Parâmetr
 
 A página HTML de internações fica em `/internacoes/pagina`.
 
+### `/salas-cirurgicas`
+`GET /` lista as salas ativas; `POST /` cadastra uma sala pelo nome.
+
 ### `/procedimentos`
 | Método | Rota | Descrição |
 | ------ | ---- | --------- |
@@ -137,12 +171,12 @@ A página HTML de internações fica em `/internacoes/pagina`.
 
 **Profissionais**
 - `MedicoClinicoGeral`, `MedicoEspecialista` (com `especialidade` obrigatória) e `Cirurgiao`. A categoria não pode ser trocada na edição e o CRM é único.
-- Só é possível excluir um profissional sem consultas, internações ou cirurgias registradas.
+- Só é possível excluir um profissional sem consultas, internações, cirurgias registradas ou conta de acesso.
 
 **Consultas**
 - Modalidades: `ROTINA` (exige clínico geral), `ESPECIALIZADA` (a especialidade deve ser a do médico) e `EMERGENCIA` (exige prioridade `BAIXA`, `MODERADA`, `ALTA` ou `CRITICA`).
 - Situações: `AGENDADA` → `CONFIRMADA` → `EM_ATENDIMENTO` → `CONCLUIDA`; também `CANCELADA` e `NAO_COMPARECEU`. Consulta concluída, cancelada ou com falta não volta a ser agendada nem é concluída; é preciso criar um novo agendamento.
-- O profissional não pode ter duas consultas no mesmo dia e horário.
+- Paciente e profissional não podem ter consultas ou cirurgias sobrepostas (inclusive entre dias).
 - O clínico geral pode registrar encaminhamento para uma especialidade durante ou após a consulta de rotina.
 
 **Quartos**
@@ -160,13 +194,17 @@ A página HTML de internações fica em `/internacoes/pagina`.
 1. Apenas `Cirurgiao` pode ser responsável.
 2. O paciente precisa ter internação ativa.
 3. Só pode ser agendada para uma data futura.
-4. Cirurgião e paciente não podem ter outra cirurgia ativa na mesma janela de 2 horas.
+4. Cirurgião, paciente e sala devem estar disponíveis na janela de 2 horas. Consultas também são consideradas.
 5. Fluxo de status: `AGENDADO` → `EM_ANDAMENTO` → `CONCLUIDO` (ou `CANCELADO`).
 6. Observações pré-operatórias são obrigatórias para iniciar, independentemente do tipo de cirurgia.
 7. O tipo pode ser `ELETIVA`, `URGENCIA` ou `EMERGENCIA` (padrão: `ELETIVA`).
 8. O sistema registra a data/hora efetiva de início e de conclusão.
 
-## Pendências
+## Segurança
 
-- O cadastro de doutor é aberto a qualquer pessoa; defina `CODIGO_CONVITE_DOUTOR` para exigir um código de convite.
-- A senha do banco não deve ficar escrita no `application.properties`; use `DB_PASSWORD`.
+- Senhas armazenadas com BCrypt; contas possuem papel explícito.
+- Cadastro de doutor desabilitado sem convite configurado.
+- Ações autenticadas protegidas por CSRF; APIs de gestão restritas a doutores.
+- Credenciais do banco e convite recebem valores por ambiente.
+- Use apenas dados fictícios para demonstração. Consulte as limitações de produção em
+  [Revisão final](docs/REVISAO_FINAL.md).

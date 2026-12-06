@@ -56,13 +56,16 @@
                 <label for="senha">Senha</label>
                 <input type="password" id="senha" name="senha" minlength="8" required>
 
+                <p th:unless="${cadastroDoutorHabilitado}" class="register-error">
+                    Cadastro de profissionais indisponível. Solicite um convite à administração.
+                </p>
                 <th:block th:if="${exigeConvite}">
                     <label for="codigoConvite">Código de convite</label>
                     <input type="password" id="codigoConvite" name="codigoConvite" autocomplete="off" required>
                 </th:block>
 
                 <div class="register-button-container">
-                    <button type="submit">Registrar</button>
+                    <button type="submit" th:disabled="${!cadastroDoutorHabilitado}">Registrar</button>
                 </div>
             </form>
             <p class="register-redirect-options">

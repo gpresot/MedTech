@@ -19,10 +19,7 @@ import com.example.MedTech.service.HistoricoMedicoService;
 import com.example.MedTech.service.PacienteService;
 import com.example.MedTech.util.AgendaConsultas;
 
-/**
- * Página de perfil do paciente logado. Tudo é buscado pelo e-mail da sessão,
- * nunca por um id vindo da tela, para o paciente só enxergar os próprios dados.
- */
+
 @Controller
 @RequestMapping("/perfil/paciente")
 public class PacienteViewController {
@@ -44,7 +41,6 @@ public class PacienteViewController {
         try {
             paciente = pacienteService.buscarPorEmail(authentication.getName());
         } catch (RecursoNaoEncontradoException e) {
-            // Conta antiga: tem login, mas ainda não tem os dados de paciente.
             return "redirect:/perfil/paciente/completar";
         }
 
@@ -67,7 +63,6 @@ public class PacienteViewController {
             @RequestParam("endereco") String endereco,
             RedirectAttributes ra) {
 
-        // Aceita máscara no telefone: guarda só os números.
         String telefoneNumeros = telefone.replaceAll("\\D", "");
 
         try {
@@ -82,8 +77,6 @@ public class PacienteViewController {
 
         return "redirect:/perfil/paciente";
     }
-
-    // ---------- COMPLETAR CADASTRO (contas antigas) ----------
 
     @GetMapping("/completar")
     public String completar(Authentication authentication, Model model) {

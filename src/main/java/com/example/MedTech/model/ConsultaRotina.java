@@ -19,7 +19,6 @@ import jakarta.persistence.Enumerated;
 @DiscriminatorValue("ROTINA")
 public class ConsultaRotina extends Consulta {
 
-    /** Especialidade para a qual o clínico geral encaminhou o paciente (opcional). */
     @Enumerated(EnumType.STRING)
     private Especialidade especialidadeEncaminhada;
 
@@ -42,10 +41,6 @@ public class ConsultaRotina extends Consulta {
         return TipoConsulta.ROTINA;
     }
 
-    /**
-     * Encaminha o paciente para atendimento especializado. Só o clínico geral
-     * responsável pode encaminhar, durante ou depois do atendimento.
-     */
     public void encaminhar(Especialidade especialidade) {
         if (especialidade == null) {
             throw new RegraNegocioException("Informe a especialidade do encaminhamento.");

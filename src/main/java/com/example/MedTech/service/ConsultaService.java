@@ -1,6 +1,7 @@
 package com.example.MedTech.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -15,7 +16,6 @@ import com.example.MedTech.dto.ConsultaResponse;
 import com.example.MedTech.dto.ConsultasRealizadasResponse;
 import com.example.MedTech.enums.Especialidade;
 import com.example.MedTech.enums.TipoConsulta;
-import com.example.MedTech.exception.AtendimentoIndisponivelException;
 import com.example.MedTech.exception.RecursoNaoEncontradoException;
 import com.example.MedTech.exception.RegraNegocioException;
 import com.example.MedTech.model.AtendimentoEmergencia;
@@ -38,13 +38,15 @@ public class ConsultaService {
     private final ConsultaRepository consultaRepository;
     private final PacienteRepository pacienteRepository;
     private final ProfissionalRepository profissionalRepository;
+    private final DisponibilidadeAtendimento disponibilidade;
 
     public ConsultaService(ConsultaRepository consultaRepository,
             PacienteRepository pacienteRepository,
-            ProfissionalRepository profissionalRepository) {
+            ProfissionalRepository profissionalRepository, DisponibilidadeAtendimento disponibilidade) {
         this.consultaRepository = consultaRepository;
         this.pacienteRepository = pacienteRepository;
         this.profissionalRepository = profissionalRepository;
+        this.disponibilidade = disponibilidade;
     }
 
     @Transactional(readOnly = true)
@@ -52,13 +54,6 @@ public class ConsultaService {
         return converter(consultaRepository.findAll());
     }
 
-    /**
-     * Listagem genérica: qualquer combinação de {@link Predicate} e
-     * {@link Comparator} sobre consultas (ver {@link FiltrosConsulta} e
-     * {@link OrdenacaoConsulta}), por exemplo a fila de emergência
-     * ({@link OrdenacaoConsulta#FILA_EMERGENCIA}). Sem ordem ({@code null}),
-     * mantém a ordem do banco.
-     */
     @Transactional(readOnly = true)
     public List<ConsultaResponse> listar(Predicate<Consulta> filtro, Comparator<Consulta> ordem) {
         List<Consulta> filtradas = new ArrayList<>();
@@ -73,7 +68,6 @@ public class ConsultaService {
         return converter(filtradas);
     }
 
-    /** Consultas realizadas (concluídas) entre {@code de} e {@code ate}, inclusive; limites podem ser nulos. */
     @Transactional(readOnly = true)
     public ConsultasRealizadasResponse consultasRealizadas(LocalDate de, LocalDate ate) {
         return IndicadoresConsulta.realizadasNoPeriodo(consultaRepository.findAll(), de, ate);
@@ -101,7 +95,6 @@ public class ConsultaService {
     }
 
     public ConsultaResponse agendar(ConsultaRequest req) {
-        // Sempre nesta ordem (paciente, depois profissional) para as travas não se cruzarem.
         Paciente paciente = obterPacienteParaAgendar(req.pacienteId());
         Profissional profissional = obterProfissional(req.profissionalId());
         verificarData(req);
@@ -183,13 +176,11 @@ public class ConsultaService {
     }
 
     private Paciente obterPacienteParaAgendar(Long id) {
-        // A trava impede dois agendamentos simultâneos para o mesmo paciente.
         return consultaRepository.buscarPacienteParaAgendar(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado."));
     }
 
     private Profissional obterProfissional(Long id) {
-        // A trava impede dois agendamentos simultâneos para o mesmo profissional.
         return consultaRepository.buscarProfissionalParaAgendar(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Profissional não encontrado."));
     }
@@ -199,31 +190,15 @@ public class ConsultaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Consulta não encontrada."));
     }
 
-    /** Não permite agendar (ou remarcar) para um dia que já passou. */
     private void verificarData(ConsultaRequest req) {
         if (req.data().isBefore(LocalDate.now())) {
             throw new RegraNegocioException("Não é possível agendar uma consulta em uma data passada.");
         }
     }
 
-    /**
-     * Nem o profissional nem o paciente podem ter outra consulta que se sobreponha
-     * ao horário pedido. {@code consultaId} é a própria consulta numa remarcação
-     * (não conflita consigo mesma); cancelada e falta não ocupam a agenda.
-     */
     private void verificarDisponibilidade(ConsultaRequest req, Long consultaId) {
-        Predicate<Consulta> conflita = c -> !c.getId().equals(consultaId)
-                && c.ocupaAgenda()
-                && c.conflitaCom(req.data(), req.horario());
-
-        if (consultaRepository.findByProfissionalIdAndData(req.profissionalId(), req.data())
-                .stream().anyMatch(conflita)) {
-            throw AtendimentoIndisponivelException.profissionalOcupado(req.data(), req.horario());
-        }
-        if (consultaRepository.findByPacienteIdAndData(req.pacienteId(), req.data())
-                .stream().anyMatch(conflita)) {
-            throw AtendimentoIndisponivelException.pacienteOcupado(req.data(), req.horario());
-        }
+        disponibilidade.verificar(req.pacienteId(), req.profissionalId(),
+                LocalDateTime.of(req.data(), req.horario()), Consulta.DURACAO, consultaId);
     }
 
     private void preencher(Consulta consulta, ConsultaRequest req,

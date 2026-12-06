@@ -16,6 +16,9 @@ import com.example.MedTech.model.Paciente;
 import com.example.MedTech.repository.HistoricoMedicoRepository;
 import com.example.MedTech.repository.InternacaoRepository;
 import com.example.MedTech.repository.PacienteRepository;
+import com.example.MedTech.repository.ConsultaRepository;
+import com.example.MedTech.repository.ProfissionalRepository;
+import com.example.MedTech.repository.UsuarioRepository;
 
 @Service
 @Transactional
@@ -24,13 +27,20 @@ public class PacienteService {
     private final PacienteRepository pacienteRepository;
     private final HistoricoMedicoRepository historicoRepository;
     private final InternacaoRepository internacaoRepository;
+    private final ConsultaRepository consultaRepository;
+    private final ProfissionalRepository profissionalRepository;
+    private final UsuarioRepository usuarioRepository;
 
     public PacienteService(PacienteRepository pacienteRepository,
             HistoricoMedicoRepository historicoRepository,
-            InternacaoRepository internacaoRepository) {
+            InternacaoRepository internacaoRepository, ConsultaRepository consultaRepository,
+            ProfissionalRepository profissionalRepository, UsuarioRepository usuarioRepository) {
         this.pacienteRepository = pacienteRepository;
         this.historicoRepository = historicoRepository;
         this.internacaoRepository = internacaoRepository;
+        this.consultaRepository = consultaRepository;
+        this.profissionalRepository = profissionalRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @Transactional(readOnly = true)
@@ -50,11 +60,11 @@ public class PacienteService {
         if (pacienteRepository.existsByCpf(req.cpf())) {
             throw new RegraNegocioException("Já existe um paciente com este CPF.");
         }
-        if (pacienteRepository.existsByEmail(email)) {
+        if (pacienteRepository.existsByEmail(email) || profissionalRepository.existsByEmail(email)
+                || usuarioRepository.existsByEmail(email)) {
             throw new RegraNegocioException("Já existe um paciente com este e-mail.");
         }
 
-        // O construtor já cria o HistoricoMedico (salvo em cascata).
         Paciente paciente = new Paciente(req.nome().trim(), req.cpf(),
                 req.dataNascimento(), req.telefone(), req.endereco().trim(), email);
 
@@ -67,6 +77,11 @@ public class PacienteService {
 
         if (pacienteRepository.existsByCpfAndIdNot(req.cpf(), id)) {
             throw new RegraNegocioException("Já existe outro paciente com este CPF.");
+        }
+        if (!email.equalsIgnoreCase(paciente.getEmail()) &&
+                (usuarioRepository.existsByEmail(paciente.getEmail()) || usuarioRepository.existsByEmail(email)
+                        || profissionalRepository.existsByEmail(email))) {
+            throw new RegraNegocioException("Não é permitido alterar o e-mail associado a uma conta ou a outro cadastro.");
         }
         if (pacienteRepository.existsByEmailAndIdNot(email, id)) {
             throw new RegraNegocioException("Já existe outro paciente com este e-mail.");
@@ -81,7 +96,6 @@ public class PacienteService {
         return PacienteResponse.de(paciente);
     }
 
-    /** Usado pela página de perfil: o paciente só altera telefone e endereço. */
     public PacienteResponse atualizarContatoPorEmail(String email, String telefone, String endereco) {
         Paciente paciente = pacienteRepository.findByEmail(normalizar(email))
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
@@ -94,7 +108,6 @@ public class PacienteService {
             throw new RegraNegocioException("O endereço é obrigatório.");
         }
 
-        // O e-mail é o login da conta, por isso não é alterado aqui.
         paciente.atualizarContato(telefone, paciente.getEmail());
         paciente.setEndereco(endereco.trim());
 
@@ -109,10 +122,6 @@ public class PacienteService {
                         "Paciente não encontrado para este usuário."));
     }
 
-    /**
-     * Contas de paciente criadas antes da integração do cadastro têm login mas
-     * não têm registro de Paciente. Aqui o paciente completa os dados.
-     */
     public PacienteResponse completarCadastro(String email, String nome, String cpf,
             LocalDate dataNascimento, String telefone, String endereco) {
 
@@ -146,10 +155,12 @@ public class PacienteService {
     public void excluir(Long id) {
         Paciente paciente = obter(id);
 
-        // Prontuário com internações não pode ser apagado.
-        if (internacaoRepository.existsByPacienteId(id)) {
+        if (internacaoRepository.existsByPacienteId(id) || consultaRepository.existsByPacienteId(id)
+                || usuarioRepository.existsByEmail(paciente.getEmail())
+                || historicoRepository.findByPacienteId(id).map(HistoricoMedico::getInformacoesRelevantes)
+                        .filter(info -> !info.isBlank()).isPresent()) {
             throw new RegraNegocioException(
-                    "Não é possível excluir um paciente que possui internações registradas.");
+                    "Não é possível excluir um paciente com conta ou histórico de atendimentos.");
         }
 
         pacienteRepository.delete(paciente);
