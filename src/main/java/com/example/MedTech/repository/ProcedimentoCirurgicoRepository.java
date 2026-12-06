@@ -40,6 +40,14 @@ public interface ProcedimentoCirurgicoRepository
             @Param("inicio") LocalDateTime inicio,
             @Param("fim") LocalDateTime fim);
 
+    @Query("SELECT COUNT(p) FROM ProcedimentoCirurgico p "
+            + "WHERE p.salaCirurgica.id = :salaId AND p.status IN :status "
+            + "AND p.dataHora > :inicio AND p.dataHora < :fim")
+    long contarConflitosDaSala(@Param("salaId") Long salaId,
+            @Param("status") Collection<StatusProcedimento> status,
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fim") LocalDateTime fim);
+
     // Idem, para o paciente (não pode estar em duas cirurgias ao mesmo tempo).
     @Query("SELECT COUNT(p) FROM ProcedimentoCirurgico p "
             + "WHERE p.internacao.paciente.id = :pacienteId AND p.status IN :status "

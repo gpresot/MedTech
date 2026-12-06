@@ -20,8 +20,10 @@ import com.example.MedTech.model.Paciente;
 import com.example.MedTech.repository.PacienteRepository;
 import com.example.MedTech.repository.ProfissionalRepository;
 import com.example.MedTech.repository.QuartoRepository;
+import com.example.MedTech.repository.SalaCirurgicaRepository;
 import com.example.MedTech.enums.TipoQuarto;
 import com.example.MedTech.model.Quarto;
+import com.example.MedTech.model.SalaCirurgica;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -44,6 +46,7 @@ class InternacaoQuartoCirurgiaApiTests {
     @Autowired private PacienteRepository pacienteRepository;
     @Autowired private ProfissionalRepository profissionalRepository;
     @Autowired private QuartoRepository quartoRepository;
+    @Autowired private SalaCirurgicaRepository salaRepository;
 
     private MockMvc mvc;
     private Paciente paciente;
@@ -51,6 +54,7 @@ class InternacaoQuartoCirurgiaApiTests {
     private MedicoClinicoGeral medico;
     private Cirurgiao cirurgiao;
     private Quarto quarto;
+    private SalaCirurgica sala;
 
     @BeforeEach
     void preparar() {
@@ -64,6 +68,7 @@ class InternacaoQuartoCirurgiaApiTests {
         cirurgiao = profissionalRepository.save(new Cirurgiao("Cirurgião", "44444444444",
                 "cirurgiao@teste.com", "31999990004", "CRM222"));
         quarto = quartoRepository.save(new Quarto(101, 1, TipoQuarto.UTI, 1));
+        sala = salaRepository.save(new SalaCirurgica("Sala 1"));
     }
 
     @Test
@@ -201,6 +206,41 @@ class InternacaoQuartoCirurgiaApiTests {
                 .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(delete("/profissionais/{id}", cirurgiao.getId()))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void salaCirurgicaBloqueiaHorariosSobrepostos() throws Exception {
+        long primeiraInternacao = registrarInternacao(paciente.getId(), quarto.getId());
+        long segundaInternacao = registrarInternacao(segundoPaciente.getId(),
+                quartoRepository.save(new Quarto(102, 1, TipoQuarto.UTI, 1)).getId());
+        Cirurgiao segundoCirurgiao = profissionalRepository.save(new Cirurgiao("Cirurgião dois",
+                "55555555555", "cirurgiao2@teste.com", "31999990005", "CRM333"));
+        SalaCirurgica segundaSala = salaRepository.save(new SalaCirurgica("Sala 2"));
+        LocalDateTime horario = LocalDateTime.now().plusDays(60);
+
+        String primeira = corpoProcedimento(primeiraInternacao, cirurgiao.getId(), sala.getId(), horario);
+        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(primeira))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.salaCirurgicaNome").value("Sala 1"));
+
+        String conflito = corpoProcedimento(segundaInternacao, segundoCirurgiao.getId(),
+                sala.getId(), horario.plusMinutes(30));
+        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(conflito))
+                .andExpect(status().isConflict());
+
+        String horarioLivre = corpoProcedimento(segundaInternacao, segundoCirurgiao.getId(),
+                segundaSala.getId(), horario);
+        mvc.perform(post("/procedimentos").contentType(MediaType.APPLICATION_JSON).content(horarioLivre))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.salaCirurgicaNome").value("Sala 2"));
+    }
+
+    private String corpoProcedimento(Long internacaoId, Long cirurgiaoId,
+            Long salaId, LocalDateTime dataHora) {
+        return "{\"internacaoId\":" + internacaoId + ",\"cirurgiaoId\":" + cirurgiaoId
+                + ",\"salaCirurgicaId\":" + salaId
+                + ",\"descricao\":\"Procedimento teste\",\"dataHora\":\""
+                + dataHora + "\"}";
     }
 
     private long registrarInternacao(Long pacienteId, Long quartoId) throws Exception {

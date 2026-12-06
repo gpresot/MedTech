@@ -20,9 +20,11 @@ import com.example.MedTech.model.Profissional;
 import com.example.MedTech.validation.CompatibilidadeProfissional;
 import com.example.MedTech.model.Internacao;
 import com.example.MedTech.model.ProcedimentoCirurgico;
+import com.example.MedTech.model.SalaCirurgica;
 import com.example.MedTech.repository.CirurgiaoRepository;
 import com.example.MedTech.repository.InternacaoRepository;
 import com.example.MedTech.repository.ProcedimentoCirurgicoRepository;
+import com.example.MedTech.repository.SalaCirurgicaRepository;
 import com.example.MedTech.repository.ProfissionalRepository;
 
 /**
@@ -48,15 +50,18 @@ public class ProcedimentoCirurgicoService {
     private final InternacaoRepository internacaoRepository;
     private final ProfissionalRepository profissionalRepository;
     private final CirurgiaoRepository cirurgiaoRepository;
+    private final SalaCirurgicaRepository salaRepository;
 
     public ProcedimentoCirurgicoService(ProcedimentoCirurgicoRepository procedimentoRepository,
             InternacaoRepository internacaoRepository,
             ProfissionalRepository profissionalRepository,
-            CirurgiaoRepository cirurgiaoRepository) {
+            CirurgiaoRepository cirurgiaoRepository,
+            SalaCirurgicaRepository salaRepository) {
         this.procedimentoRepository = procedimentoRepository;
         this.internacaoRepository = internacaoRepository;
         this.profissionalRepository = profissionalRepository;
         this.cirurgiaoRepository = cirurgiaoRepository;
+        this.salaRepository = salaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -111,9 +116,23 @@ public class ProcedimentoCirurgicoService {
         }
 
         // Regra 4
+        SalaCirurgica sala = null;
+        if (req.salaCirurgicaId() != null) {
+            sala = salaRepository.findById(req.salaCirurgicaId())
+                    .orElseThrow(() -> new RecursoNaoEncontradoException(
+                            "Sala cirúrgica " + req.salaCirurgicaId() + " não encontrada."));
+            if (!sala.isAtiva()) {
+                throw new RegraNegocioException("A sala cirúrgica selecionada está inativa.");
+            }
+        }
         LocalDateTime inicio = req.dataHora().minus(DURACAO_PADRAO);
         LocalDateTime fim = req.dataHora().plus(DURACAO_PADRAO);
 
+        if (sala != null && procedimentoRepository.contarConflitosDaSala(
+                sala.getId(), ATIVOS, inicio, fim) > 0) {
+            throw new RegraNegocioException(
+                    "A sala cirúrgica já possui outro procedimento nesse horário.");
+        }
         if (procedimentoRepository.contarConflitosDoCirurgiao(
                 cirurgiao.getId(), ATIVOS, inicio, fim) > 0) {
             throw new RegraNegocioException(
@@ -126,7 +145,7 @@ public class ProcedimentoCirurgicoService {
         }
 
         TipoCirurgia tipo = req.tipo() != null ? req.tipo() : TipoCirurgia.ELETIVA;
-        ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico(internacao, cirurgiao,
+        ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico(internacao, cirurgiao, sala,
                 req.descricao().trim(), tipo, req.dataHora(), req.observacoesPreOperatorias());
 
         return ProcedimentoResponse.de(procedimentoRepository.save(procedimento));

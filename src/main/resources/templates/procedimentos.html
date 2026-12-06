@@ -40,6 +40,11 @@
                 </div>
 
                 <div class="campo">
+                    <label for="salaCirurgicaId">Sala cirúrgica</label>
+                    <select id="salaCirurgicaId" required></select>
+                </div>
+
+                <div class="campo">
                     <label for="dataHora">Data e hora</label>
                     <input type="datetime-local" id="dataHora" required>
                 </div>
@@ -125,9 +130,10 @@
 
         async function carregarOpcoes() {
             try {
-                const [internacoes, cirurgioes] = await Promise.all([
+                const [internacoes, cirurgioes, salas] = await Promise.all([
                     api("/internacoes/ativas"),
-                    api("/procedimentos/cirurgioes")
+                    api("/procedimentos/cirurgioes"),
+                    api("/salas-cirurgicas")
                 ]);
 
                 preencherSelect("internacaoId",
@@ -137,6 +143,10 @@
                 preencherSelect("cirurgiaoId",
                     cirurgioes.map(c => ({ valor: c.id, texto: `${c.nome} (CRM ${c.crm})` })),
                     "Selecione o cirurgião", "Nenhum cirurgião cadastrado");
+
+                preencherSelect("salaCirurgicaId",
+                    salas.map(s => ({ valor: s.id, texto: s.nome })),
+                    "Selecione a sala", "Nenhuma sala cirúrgica cadastrada");
 
             } catch (erro) {
                 mostrarMensagem(msgForm, erro.message, "erro");
@@ -206,7 +216,7 @@
             desenharLista(
                 document.getElementById("listaProcedimentos"),
                 soAtivos.checked ? "Nenhuma cirurgia agendada ou em andamento." : "Nenhum procedimento registrado.",
-                ["Data e hora", "Paciente", "Procedimento", "Tipo", "Cirurgião", "Realizada", "Situação", "Ações"],
+                ["Data e hora", "Paciente", "Procedimento", "Tipo", "Cirurgião", "Sala", "Realizada", "Situação", "Ações"],
                 lista.map(p => [
                     formatarDataHora(p.dataHora),
                     p.pacienteNome,
@@ -232,6 +242,7 @@
             const dados = {
                 internacaoId: Number(document.getElementById("internacaoId").value),
                 cirurgiaoId: Number(document.getElementById("cirurgiaoId").value),
+                salaCirurgicaId: Number(document.getElementById("salaCirurgicaId").value),
                 descricao: document.getElementById("descricao").value.trim(),
                 tipo: document.getElementById("tipo").value,
                 dataHora: document.getElementById("dataHora").value,
