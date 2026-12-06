@@ -6,22 +6,12 @@ import com.example.MedTech.enums.CriterioOrdenacaoConsulta;
 import com.example.MedTech.enums.PrioridadeAtendimento;
 import com.example.MedTech.model.Consulta;
 
-/**
- * Critérios de ordenação reutilizáveis para consultas, todos como
- * {@link Comparator}. Dá para combiná-los com {@code thenComparing} ou inverter
- * com {@code reversed}; a fila de emergência é só uma combinação deles.
- */
 public final class OrdenacaoConsulta {
 
-    /** Da mais cedo para a mais tarde (data, depois horário). */
     public static final Comparator<Consulta> DATA_HORA = Comparator
             .comparing(Consulta::getData)
             .thenComparing(Consulta::getHorario);
 
-    /**
-     * Prioridade mais urgente primeiro; consultas sem prioridade (não são
-     * emergência) vão para o fim.
-     */
     public static final Comparator<Consulta> PRIORIDADE_MAIS_URGENTE = Comparator.comparing(
             Consulta::getPrioridade,
             Comparator.nullsLast(Comparator.<PrioridadeAtendimento>reverseOrder()));
@@ -36,14 +26,8 @@ public final class OrdenacaoConsulta {
 
     public static final Comparator<Consulta> STATUS = Comparator.comparing(Consulta::getStatus);
 
-    /** Fila de emergência: prioridade mais alta primeiro, depois a mais antiga. */
     public static final Comparator<Consulta> FILA_EMERGENCIA = PRIORIDADE_MAIS_URGENTE.thenComparing(DATA_HORA);
 
-    /**
-     * Comparador do critério pedido. Em todos o desempate é a data/hora, para o
-     * resultado ser sempre determinístico. Na prioridade, "decrescente" (o
-     * padrão da fila) é a mais urgente primeiro; {@code inverter} troca isso.
-     */
     public static Comparator<Consulta> de(CriterioOrdenacaoConsulta criterio, boolean inverter) {
         if (criterio == null) {
             throw new IllegalArgumentException("Informe o critério de ordenação.");

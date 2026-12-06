@@ -9,12 +9,6 @@ import com.example.MedTech.enums.StatusConsulta;
 import com.example.MedTech.enums.TipoConsulta;
 import com.example.MedTech.model.Consulta;
 
-/**
- * Filtros reutilizáveis sobre consultas, todos como {@link Predicate}. Cada
- * fábrica aceita {@code null} como "sem filtro" (devolve um predicado que
- * aceita tudo), então dá para montar a combinação com {@link Predicate#and}
- * sem testar parâmetro por parâmetro. Não acessa banco: é testável sem Spring.
- */
 public final class FiltrosConsulta {
 
     private static final Set<StatusConsulta> EM_ABERTO = Set.of(
@@ -22,10 +16,8 @@ public final class FiltrosConsulta {
             StatusConsulta.CONFIRMADA,
             StatusConsulta.EM_ATENDIMENTO);
 
-    /** Consulta que de fato aconteceu: só as concluídas. */
     public static final Predicate<Consulta> REALIZADA = c -> c.getStatus() == StatusConsulta.CONCLUIDA;
 
-    /** Consulta ainda por acontecer ou em andamento. */
     public static final Predicate<Consulta> EM_ABERTO_AGORA = c -> EM_ABERTO.contains(c.getStatus());
 
     public static Predicate<Consulta> todas() {
@@ -48,22 +40,16 @@ public final class FiltrosConsulta {
         return profissionalId == null ? todas() : c -> profissionalId.equals(c.getProfissional().getId());
     }
 
-    /** Só emergências com exatamente esta prioridade. */
     public static Predicate<Consulta> comPrioridade(PrioridadeAtendimento prioridade) {
         return prioridade == null ? todas() : c -> c.getPrioridade() == prioridade;
     }
 
-    /** Só emergências com esta prioridade ou mais urgente. */
     public static Predicate<Consulta> comPrioridadeMinima(PrioridadeAtendimento minima) {
         return minima == null
                 ? todas()
                 : c -> c.getPrioridade() != null && c.getPrioridade().compareTo(minima) >= 0;
     }
 
-    /**
-     * Consultas cuja data cai entre {@code de} e {@code ate}, inclusive. Qualquer
-     * um dos limites pode ser nulo.
-     */
     public static Predicate<Consulta> noPeriodo(LocalDate de, LocalDate ate) {
         if (de != null && ate != null && de.isAfter(ate)) {
             throw new IllegalArgumentException("A data inicial não pode ser posterior à data final.");
@@ -78,12 +64,10 @@ public final class FiltrosConsulta {
         return filtro;
     }
 
-    /** Consultas realizadas (concluídas) dentro do período. */
     public static Predicate<Consulta> realizadasNoPeriodo(LocalDate de, LocalDate ate) {
         return REALIZADA.and(noPeriodo(de, ate));
     }
 
-    /** Monta o filtro da listagem: parâmetros nulos são ignorados. */
     public static Predicate<Consulta> montar(StatusConsulta status, TipoConsulta tipo,
             Long pacienteId, Long profissionalId, LocalDate de, LocalDate ate,
             PrioridadeAtendimento prioridade) {
