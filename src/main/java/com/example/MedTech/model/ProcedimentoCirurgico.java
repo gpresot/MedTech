@@ -27,6 +27,10 @@ public class ProcedimentoCirurgico extends Atendimento {
     @JoinColumn(name = "cirurgiao_id", nullable = false)
     private Cirurgiao cirurgiao;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sala_cirurgica_id")
+    private SalaCirurgica salaCirurgica;
+
     @Column(nullable = false)
     private String descricao;
 
@@ -63,7 +67,14 @@ public class ProcedimentoCirurgico extends Atendimento {
     public ProcedimentoCirurgico(Internacao internacao, Cirurgiao cirurgiao,
             String descricao, TipoCirurgia tipo, LocalDateTime dataHora,
             String observacoesPreOperatorias) {
+        this(internacao, cirurgiao, null, descricao, tipo, dataHora, observacoesPreOperatorias);
+    }
+
+    public ProcedimentoCirurgico(Internacao internacao, Cirurgiao cirurgiao,
+            SalaCirurgica salaCirurgica, String descricao, TipoCirurgia tipo,
+            LocalDateTime dataHora, String observacoesPreOperatorias) {
         this.internacao = internacao;
+        this.salaCirurgica = salaCirurgica;
         this.cirurgiao = cirurgiao;
         this.descricao = descricao;
         this.tipo = tipo != null ? tipo : TipoCirurgia.ELETIVA;
@@ -132,6 +143,7 @@ public class ProcedimentoCirurgico extends Atendimento {
     public Profissional getProfissional() { return cirurgiao; }
     public Internacao getInternacao() { return internacao; }
     public Cirurgiao getCirurgiao() { return cirurgiao; }
+    public SalaCirurgica getSalaCirurgica() { return salaCirurgica; }
     public String getDescricao() { return descricao; }
     public TipoCirurgia getTipo() { return tipo; }
     public LocalDateTime getDataHora() { return dataHora; }
