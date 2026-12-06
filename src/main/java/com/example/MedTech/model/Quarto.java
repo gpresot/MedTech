@@ -3,6 +3,7 @@ package com.example.MedTech.model;
 import com.example.MedTech.enums.StatusQuarto;
 import com.example.MedTech.enums.TipoQuarto;
 import com.example.MedTech.exception.RegraNegocioException;
+import com.example.MedTech.exception.QuartoSemVagasException;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,7 +45,6 @@ public class Quarto {
     public Quarto() {
     }
 
-    /** Construtor legado: quartos antigos passam a ser enfermarias. */
     public Quarto(int numero, int andar, int capacidadeMaxima) {
         this(numero, andar, TipoQuarto.ENFERMARIA, capacidadeMaxima);
     }
@@ -77,8 +77,7 @@ public class Quarto {
 
     public void adicionarPaciente() {
         if (!verificarDisponibilidade()) {
-            throw new RegraNegocioException(
-                    "O quarto " + numero + " não possui vaga disponível.");
+            throw new QuartoSemVagasException(numero);
         }
         ocupacaoAtual++;
         atualizarStatus();
@@ -94,7 +93,9 @@ public class Quarto {
     }
 
     public void atualizarStatus() {
-        if (status == StatusQuarto.MANUTENCAO) return;
+        if (status == StatusQuarto.MANUTENCAO) {
+            return;
+        }
         status = ocupacaoAtual >= capacidadeMaxima
                 ? StatusQuarto.OCUPADO : StatusQuarto.DISPONIVEL;
     }
@@ -116,7 +117,6 @@ public class Quarto {
         return status == StatusQuarto.MANUTENCAO ? 0 : capacidadeMaxima - ocupacaoAtual;
     }
 
-    /** Construtor de atualização legado: preserva o tipo atual do quarto. */
     public void atualizarDados(int numero, int andar, int capacidadeMaxima) {
         atualizarDados(numero, andar, this.tipo, capacidadeMaxima);
     }
@@ -131,11 +131,31 @@ public class Quarto {
         atualizarStatus();
     }
 
-    public Long getId() { return id; }
-    public int getNumero() { return numero; }
-    public int getAndar() { return andar; }
-    public TipoQuarto getTipo() { return tipo; }
-    public int getCapacidadeMaxima() { return capacidadeMaxima; }
-    public int getOcupacaoAtual() { return ocupacaoAtual; }
-    public StatusQuarto getStatus() { return status; }
+    public Long getId() {
+        return id;
+    }
+
+    public int getNumero() {
+        return numero;
+    }
+
+    public int getAndar() {
+        return andar;
+    }
+
+    public TipoQuarto getTipo() {
+        return tipo;
+    }
+
+    public int getCapacidadeMaxima() {
+        return capacidadeMaxima;
+    }
+
+    public int getOcupacaoAtual() {
+        return ocupacaoAtual;
+    }
+
+    public StatusQuarto getStatus() {
+        return status;
+    }
 }
