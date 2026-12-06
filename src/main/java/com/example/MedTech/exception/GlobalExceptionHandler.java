@@ -13,6 +13,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<String> tratarIntegridade(org.springframework.dao.DataIntegrityViolationException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body("A operação viola uma restrição de integridade dos dados.");
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<String> tratarIllegalArgument(
             IllegalArgumentException exception) {
@@ -31,6 +37,26 @@ public class GlobalExceptionHandler {
                 .body(exception.getMessage());
     }
 
+    @ExceptionHandler(AtendimentoIndisponivelException.class)
+    public ResponseEntity<String> tratarAtendimentoIndisponivel(
+            AtendimentoIndisponivelException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
+    @ExceptionHandler(ProfissionalIncompativelException.class)
+    public ResponseEntity<String> tratarProfissionalIncompativel(
+            ProfissionalIncompativelException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
+    @ExceptionHandler(QuartoSemVagasException.class)
+    public ResponseEntity<String> tratarQuartoSemVagas(QuartoSemVagasException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
     @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<String> tratarRegraNegocio(
             RegraNegocioException exception) {
@@ -40,7 +66,6 @@ public class GlobalExceptionHandler {
                 .body(exception.getMessage());
     }
 
-    /** JSON malformado, data/hora ilegível ou opção de lista que não existe. */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<String> tratarCorpoIlegivel(
             HttpMessageNotReadableException exception) {

@@ -9,20 +9,11 @@ import com.example.MedTech.model.MedicoClinicoGeral;
 import com.example.MedTech.model.MedicoEspecialista;
 import com.example.MedTech.model.Profissional;
 
-/**
- * Ponto único da regra "este profissional pode responder por este atendimento?".
- * Consultas (rotina e especializada) e cirurgias chamam estes métodos em vez de
- * repetir {@code instanceof} e mensagens cada uma por conta própria.
- *
- * Todos fazem {@link Hibernate#unproxy(Object)}: o Hibernate pode entregar um
- * proxy da classe base {@link Profissional}, e {@code instanceof} falharia nele.
- */
 public final class CompatibilidadeProfissional {
 
     private CompatibilidadeProfissional() {
     }
 
-    /** Consulta de rotina: só clínico geral. */
     public static MedicoClinicoGeral exigirClinicoGeral(Profissional profissional) {
         if (desproxiar(profissional) instanceof MedicoClinicoGeral clinico) {
             return clinico;
@@ -31,7 +22,6 @@ public final class CompatibilidadeProfissional {
                 "Consultas de rotina exigem um médico clínico geral.");
     }
 
-    /** Consulta especializada: especialista, e da especialidade pedida. */
     public static MedicoEspecialista exigirEspecialista(Profissional profissional,
             Especialidade especialidade) {
 
@@ -46,7 +36,6 @@ public final class CompatibilidadeProfissional {
         return especialista;
     }
 
-    /** Cirurgia: só cirurgião. */
     public static Cirurgiao exigirCirurgiao(Profissional profissional) {
         if (desproxiar(profissional) instanceof Cirurgiao cirurgiao) {
             return cirurgiao;
