@@ -13,7 +13,7 @@ Sistema hospitalar desenvolvido como trabalho prático da disciplina **Programa�
 
 O MedTech gerencia o fluxo de um hospital: cadastro de pacientes e profissionais, histórico médico, controle de quartos, internações e procedimentos cirúrgicos. A modelagem está na pasta [`docs/`](docs): diagrama de classes atualizado (`Diagrama_de_Classes_Sprint_2.pdf`, com o fonte Mermaid em `diagrama-classes-sprint2.mmd`), o resumo da Sprint 2 em [`docs/SPRINT2.md`](docs/SPRINT2.md), o módulo de indicadores e compatibilidade em [`docs/SPRINT3.md`](docs/SPRINT3.md) (diagrama `Diagrama_de_Classes_Sprint_3.pdf`, fonte em `diagrama-classes-sprint3.mmd`) e, em `docs/sprint1/`, o material da Sprint 1.
 
-O diagrama da revisão final está em [diagrama-classes-final.mmd](docs/diagrama-classes-final.mmd).
+O diagrama da revisão final está em [`Diagrama_de_Classes_Final.pdf`](docs/Diagrama_de_Classes_Final.pdf).
 
 ## Tecnologias
 
@@ -152,7 +152,7 @@ GET /consultas/indicadores/realizadas[?de=&ate=] conta consultas concluídas no 
 A página HTML de internações fica em `/internacoes/pagina`.
 
 ### `/salas-cirurgicas`
-`GET /` lista as salas ativas; `POST /` cadastra uma sala pelo nome.
+`GET /[?todas=true]` lista as salas ativas (com `todas=true`, inclui as inativas) · `POST /` cadastra uma sala pelo nome · `PUT /{id}` renomeia (nome único, sem diferenciar maiúsculas) · `POST /{id}/desativar` (bloqueado se houver cirurgia agendada ou em andamento na sala; sala inativa não recebe novas cirurgias) · `POST /{id}/ativar`.
 
 ### `/procedimentos`
 | Método | Rota | Descrição |
