@@ -35,3 +35,11 @@ build/
 # Banco H2 local
 data/
 *.mv.db
+
+# Configurações e segredos locais
+.env
+.env.*
+application-local.properties
+application-local.yml
+*.p12
+*.jks
