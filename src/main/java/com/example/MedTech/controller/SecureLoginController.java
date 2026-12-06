@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -65,16 +66,22 @@ public class SecureLoginController {
         this.codigoConviteDoutor = codigoConviteDoutor == null ? "" : codigoConviteDoutor.trim();
     }
 
-    // ---------- PÁGINAS ----------
-
     @GetMapping("/login")
     public String login() {
         return "login";
     }
 
+    /** A página de boas-vindas é só para visitantes: quem já entrou vai para o próprio perfil. */
     @GetMapping("/home")
-    public String home() {
-        return "home";
+    public String home(Authentication authentication) {
+        boolean logado = authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
+        if (!logado) {
+            return "home";
+        }
+        boolean paciente = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_PACIENTE"));
+        return "redirect:" + (paciente ? "/perfil/paciente" : "/perfil/doutor");
     }
 
     @GetMapping("/register")
@@ -89,13 +96,11 @@ public class SecureLoginController {
 
     @GetMapping("/register/doutor")
     public String registerDoutor(Model model) {
-        // A lista vem do enum, então nunca fica diferente do que o backend aceita.
         model.addAttribute("especialidades", Especialidade.values());
-        model.addAttribute("exigeConvite", !codigoConviteDoutor.isBlank());
+        model.addAttribute("exigeConvite", true);
+        model.addAttribute("cadastroDoutorHabilitado", !codigoConviteDoutor.isBlank());
         return "register-doutor";
     }
-
-    // ---------- CADASTRO DE PACIENTE ----------
 
     @PostMapping("/register/paciente")
     public String handleRegisterPaciente(
@@ -108,7 +113,6 @@ public class SecureLoginController {
             @RequestParam("senha") String senha,
             RedirectAttributes ra) {
 
-        // Em caso de erro o formulário volta preenchido (a senha nunca volta).
         Map<String, String> dados = Map.of(
                 "nome", nome, "cpf", cpf, "dataNascimento", dataNascimento,
                 "telefone", telefone, "email", email, "endereco", endereco);
@@ -121,7 +125,6 @@ public class SecureLoginController {
                     "/register/paciente", dados);
         }
 
-        // Aceita máscara (999.999.999-99, (31) 99999-9999): guarda só os números.
         String cpfNumeros = cpf.replaceAll("\\D", "");
         String telefoneNumeros = telefone.replaceAll("\\D", "");
 
@@ -144,6 +147,10 @@ public class SecureLoginController {
         if (senha.length() < 8) {
             return erro(ra, "A senha deve possuir pelo menos 8 caracteres.",
                     "/register/paciente", dados);
+        }
+
+        if (senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return erro(ra, "A senha excede o limite de 72 bytes.", "/register/paciente", dados);
         }
 
         LocalDate nascimento;
@@ -169,12 +176,12 @@ public class SecureLoginController {
             return erro(ra, e.getMessage(), "/register/paciente", dados);
 
         } catch (DataIntegrityViolationException e) {
-            log.warn("Cadastro de paciente recusado pelo banco", e);
-            return erro(ra, "O banco recusou o cadastro: " + motivo(e),
+            log.warn("Cadastro de paciente recusado pelo banco");
+            return erro(ra, "Não foi possível cadastrar. Verifique se os dados já estão em uso.",
                     "/register/paciente", dados);
 
         } catch (DataAccessException e) {
-            log.error("Erro de banco ao cadastrar paciente", e);
+            log.error("Erro de banco ao cadastrar paciente");
             return erro(ra, "Não foi possível salvar o cadastro agora. Tente novamente em instantes.",
                     "/register/paciente", dados);
         }
@@ -185,8 +192,6 @@ public class SecureLoginController {
 
         return "redirect:/login";
     }
-
-    // ---------- CADASTRO DE DOUTOR ----------
 
     @PostMapping("/register/doutor")
     public String handleRegisterDoutor(
@@ -244,6 +249,10 @@ public class SecureLoginController {
                     "/register/doutor", dados);
         }
 
+        if (senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return erro(ra, "A senha excede o limite de 72 bytes.", "/register/doutor", dados);
+        }
+
         try {
             cadastroService.cadastrarDoutor(
                     nome,
@@ -258,12 +267,12 @@ public class SecureLoginController {
             return erro(ra, e.getMessage(), "/register/doutor", dados);
 
         } catch (DataIntegrityViolationException e) {
-            log.warn("Cadastro de doutor recusado pelo banco", e);
-            return erro(ra, "O banco recusou o cadastro: " + motivo(e),
+            log.warn("Cadastro de doutor recusado pelo banco");
+            return erro(ra, "Não foi possível cadastrar. Verifique se os dados já estão em uso.",
                     "/register/doutor", dados);
 
         } catch (DataAccessException e) {
-            log.error("Erro de banco ao cadastrar doutor", e);
+            log.error("Erro de banco ao cadastrar doutor");
             return erro(ra, "Não foi possível salvar o cadastro agora. Tente novamente em instantes.",
                     "/register/doutor", dados);
         }
@@ -275,23 +284,14 @@ public class SecureLoginController {
         return "redirect:/login";
     }
 
-    /** Primeira linha da causa real (ex.: coluna NOT NULL, valor longo demais). */
-    private String motivo(DataIntegrityViolationException e) {
-        String msg = e.getMostSpecificCause().getMessage();
-        return msg == null ? "violação de restrição" : msg.lines().findFirst().orElse(msg);
-    }
-
-    /** Sem código configurado o cadastro continua aberto; com código, ele é exigido. */
     private boolean conviteValido(String informado) {
         if (codigoConviteDoutor.isBlank()) {
-            return true;
+            return false;
         }
         byte[] esperado = codigoConviteDoutor.getBytes(StandardCharsets.UTF_8);
         byte[] recebido = (informado == null ? "" : informado.trim()).getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(esperado, recebido);
     }
-
-    // ---------- PERFIS ----------
 
     @GetMapping("/perfil/doutor")
     public String perfilDoutor(
@@ -319,7 +319,6 @@ public class SecureLoginController {
         return "perfil-doutor";
     }
 
-    /** O doutor edita só nome e telefone (e-mail é o login; CPF e CRM não mudam aqui). */
     @PostMapping("/perfil/doutor")
     public String atualizarPerfilDoutor(
             Authentication authentication,
@@ -350,8 +349,6 @@ public class SecureLoginController {
         };
     }
 
-    // ---------- AUXILIARES ----------
-
     private String erro(
             RedirectAttributes ra,
             String mensagem,
@@ -363,8 +360,6 @@ public class SecureLoginController {
 
         return "redirect:" + pagina;
     }
-
-    // ---------- CONSULTAS E INTERNAÇÕES ----------
 
     @GetMapping("/consultas/pagina")
     public String consultas(Model model) {
@@ -381,8 +376,6 @@ public class SecureLoginController {
 
         return "internacoes";
     }
-
-    // ---------- CADASTRAR PROFISSIONAL ----------
 
     @GetMapping("/profissionais/cadastrar")
     public String cadastrarProfissional() {

@@ -7,19 +7,17 @@
 
         <div class="navbar-container">
 
-            <!-- LOGO -->
-            <a th:href="@{/home}" class="navbar-logo">
+            <a th:href="@{${logado == true ? perfilUrl : '/home'}}" class="navbar-logo">
                 <img th:src="@{/images/logo.png}" alt="MedTech">
             </a>
 
-            <!-- NAVEGAÇÃO -->
             <nav class="navbar-links">
 
-                <a th:href="@{/home}" th:classappend="${paginaAtual == 'home'} ? ' ativo' : ''">
+                <a th:unless="${logado == true}" th:href="@{/home}"
+                    th:classappend="${paginaAtual == 'home'} ? ' ativo' : ''">
                     Início
                 </a>
 
-                <!-- Só profissionais veem as páginas de gestão -->
                 <th:block th:if="${logado == true and ehPaciente != true}">
 
                     <a th:href="@{/profissionais/pagina}"
@@ -66,7 +64,6 @@
 
             </nav>
 
-            <!-- SAIR (logado) / ENTRAR (visitante) -->
             <form th:if="${logado == true}" th:action="@{/logout}" method="post" class="navbar-logout">
                 <button type="submit">
                     Sair
