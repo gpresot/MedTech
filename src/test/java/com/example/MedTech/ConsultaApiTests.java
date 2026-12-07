@@ -143,7 +143,7 @@ class ConsultaApiTests {
     void permitirMesmoHorarioParaOutroProfissionalComOutroPaciente() {
         consultaService.agendar(requisicao(TipoConsulta.ROTINA, horario));
         Profissional outro = profissionalRepository.save(new MedicoClinicoGeral("Outro médico",
-                "11122233344", "outro@teste.com", "31977777777", "CRM987"));
+                "11122233344", "outro@teste.com", "31977777777", "CRM456"));
         Paciente outroPaciente = pacienteRepository.save(new Paciente("Outro paciente", "55566677788",
                 LocalDate.of(2001, 1, 1), "31999999999", "Rua teste", "outro.paciente@teste.com"));
         consultaService.agendar(new ConsultaRequest(outroPaciente.getId(), outro.getId(),
